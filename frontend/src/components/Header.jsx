@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NavLink } from 'react-router-dom';
 
 function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -11,18 +12,33 @@ function Header() {
     <header className="header">
       <div className="container header-inner">
         
-        <a href="#" className="logo">
+        <a href="/" className="logo">
           <div className="logo-icon">$</div>
           Pulso.
         </a>
 
         <nav className={`nav-links ${isMenuOpen ? 'open' : ''}`}>
-          <a href="#" className="active">Inicio</a>
-          <a href="#">Sector Privado</a>
-          <a href="#">Dashboards ICA</a>
-          <a href="#">Metodología</a>
-          <a href="#">Publicaciones</a>
-          <a href="#">Sobre</a>
+          <NavLink to="/" end>Inicio</NavLink>
+
+          <NavLink to="/private-sector">
+            Sector Privado
+          </NavLink>
+
+          <NavLink to="/ica">
+            Dashboards ICA
+          </NavLink>
+
+          <NavLink to="/methodology">
+            Metodología
+          </NavLink>
+
+          <NavLink to="/publications">
+            Publicaciones
+          </NavLink>
+
+          <NavLink to="/about">
+            Sobre
+          </NavLink>
         </nav>
 
         <div className="header-actions">
