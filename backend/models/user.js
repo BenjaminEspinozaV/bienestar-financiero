@@ -9,7 +9,7 @@ async function getAllUsers() {
             role,
             email,
             status,
-            managedBranch,
+         
             creationDate
         FROM users
         ORDER BY id DESC
@@ -27,7 +27,6 @@ async function getUserById(id) {
             role,
             email,
             status,
-            managedBranch,
             creationDate
         FROM users
         WHERE id = ?
@@ -52,8 +51,7 @@ async function createUser(
     role,
     email,
     password,
-    status,
-    managedBranch
+    status
 ) {
     const [result] = await db.query(`
         INSERT INTO users (
@@ -62,26 +60,42 @@ async function createUser(
             role,
             email,
             password,
-            status,
-            managedBranch
+            status
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?)
     `, [
         names,
         surnames,
         role,
         email,
         password,
-        status,
-        managedBranch
+        status
     ]);
 
     return result.insertId;
 }
+async function updateUserStatus(
+    id,
+    status
+) {
 
+    const [result] =
+        await db.query(`
+            UPDATE users
+            SET status = ?
+            WHERE id = ?
+        `, [
+            status,
+            id
+        ]);
+
+
+    return result.affectedRows;
+}
 module.exports = {
     getAllUsers,
     getUserById,
     getUserByEmail,
-    createUser
+    createUser,
+    updateUserStatus
 };

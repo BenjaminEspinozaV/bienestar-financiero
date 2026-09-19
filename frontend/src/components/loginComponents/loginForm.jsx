@@ -76,18 +76,12 @@ function LoginForm() {
 
 
             if (
-                data.user.role === "ADMIN"
+                data.user.role === "ADMIN" || data.user.role === "SUPERVISOR"   
             ) {
 
-                navigate("/admin");
+                navigate("/user-dashboard");
 
-            } else if (
-                data.user.role === "SUPERVISOR"
-            ) {
-
-                navigate("/supervisor");
-
-            }
+            } 
 
         } catch (error) {
 

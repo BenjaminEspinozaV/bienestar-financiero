@@ -1,11 +1,15 @@
 const branchModel = require("../models/branch");
+const bcrypt = require("bcrypt");
+
+ 
 
 // GET /api/branches
 async function getBranches(req, res) {
     try {
         const branches = await branchModel.getAllBranches();
-
+       
         res.json(branches);
+
 
     } catch (error) {
         console.error(error);
