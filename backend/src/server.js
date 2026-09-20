@@ -1,13 +1,23 @@
 const express = require("express");
 const cors = require("cors");
 
-const app = express();
+const userRoutes = require("../routes/userRoutes");
+const branchRoutes = require("../routes/branchRoutes");
+const communeRoutes = require("../routes/communeRoutes");
+const authRoutes = require("../routes/authRoutes");
 
 const icaRoutes = require("./routes/ica.routes");
 
-app.use(cors());
+const app = express();
 
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cors());
+
+app.use("/pulsoApi/users", userRoutes);
+app.use("/pulsoApi/branches", branchRoutes);
+app.use("/pulsoApi/communes", communeRoutes);
+app.use("/pulsoApi/auth", authRoutes);
 
 app.use("/api/ica", icaRoutes);
 
