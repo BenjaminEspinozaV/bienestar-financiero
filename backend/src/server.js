@@ -3,8 +3,13 @@ const cors = require("cors");
 
 const app = express();
 
+const icaRoutes = require("./routes/ica.routes");
+
 app.use(cors());
+
 app.use(express.json());
+
+app.use("/api/ica", icaRoutes);
 
 app.get("/", (req, res) => {
     res.json({
