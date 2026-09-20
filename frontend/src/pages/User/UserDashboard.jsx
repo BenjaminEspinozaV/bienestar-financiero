@@ -31,6 +31,13 @@ import EventForm
 import EventTable
     from "../../components/EventsComponents/EventTable";
 
+import {
+    getEvents,
+    createEvent,
+    updateEvent,
+    deleteEvent
+} from "../../services/eventService";
+
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
@@ -63,6 +70,12 @@ function UserDashboard() {
         refreshData,
         setRefreshData
     ] = useState(0);
+
+    const [events, setEvents] = useState([]);
+    const [eventsLoading, setEventsLoading] = useState(false);
+
+    const [editingEvent, setEditingEvent] =
+    useState(null);
 
 
 
@@ -334,6 +347,120 @@ function UserDashboard() {
 
         };
 
+
+    // =================================
+    // Eventos
+    // =================================
+
+    useEffect(() => {
+        async function loadEvents() {
+            try {
+                setEventsLoading(true);
+
+                const data = await getEvents();
+
+                setEvents(data);
+            } catch (error) {
+                console.error("Error cargando eventos:", error);
+            } finally {
+                setEventsLoading(false);
+            }
+        }
+
+        loadEvents();
+    }, []);
+
+    const handleEventCreated = async (eventData) => {
+        try {
+            const newEvent = await createEvent(eventData);
+
+            setEvents((currentEvents) => [
+                ...currentEvents,
+                newEvent
+            ]);
+        } catch (error) {
+            console.error("Error creando evento:", error);
+            alert(error.message);
+        }
+    };
+
+    const handleEventDelete = async (id) => {
+        const confirmDelete = window.confirm(
+            "¿Estás seguro de eliminar este evento?"
+        );
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        try {
+            await deleteEvent(id);
+
+            setEvents((currentEvents) =>
+                currentEvents.filter((event) => event.id !== id)
+            );
+        } catch (error) {
+            console.error("Error eliminando evento:", error);
+            alert(error.message);
+        }
+    };
+
+    const handleEventEdit = (event) => {
+
+        setEditingEvent(event);
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
+        });
+
+    };
+
+
+    const handleEventUpdated = async (
+        id,
+        eventData
+    ) => {
+
+        try {
+
+            const updatedEvent =
+                await updateEvent(
+                    id,
+                    eventData
+                );
+
+
+            setEvents((currentEvents) =>
+                currentEvents.map((event) =>
+                    event.id === id
+                        ? updatedEvent
+                        : event
+                )
+            );
+
+
+            setEditingEvent(null);
+
+        } catch (error) {
+
+            console.error(
+                "Error al actualizar evento:",
+                error
+            );
+
+            alert(error.message);
+
+        }
+
+    };
+
+
+    const handleCancelEdit = () => {
+
+        setEditingEvent(null);
+
+    };
 
     return (
         <>
@@ -630,9 +757,18 @@ function UserDashboard() {
 
                                         </div>
 
-                                        <EventForm />
+                                        <EventForm
+                                            onEventCreated={handleEventCreated}
+                                            onEventUpdated={handleEventUpdated}
+                                            editingEvent={editingEvent}
+                                            onCancelEdit={handleCancelEdit}
+                                        />
 
-                                        <EventTable />
+                                        <EventTable
+                                            events={events}
+                                            onDelete={handleEventDelete}
+                                            onEdit={handleEventEdit}
+                                        />
 
                                     </section>
 

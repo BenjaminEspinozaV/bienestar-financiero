@@ -1,0 +1,66 @@
+const express = require("express");
+
+const router =
+    express.Router();
+
+
+const {
+    getEvents,
+    getEvent,
+    createEvent,
+    updateEvent,
+    deleteEvent
+} = require("../controllers/eventController");
+
+
+const {
+    authenticateToken,
+    requireRole
+} = require("../middleware/authMiddleware");
+
+
+
+router.get(
+    "/",
+    authenticateToken,
+    requireRole("ADMIN", "SUPERVISOR"),
+    getEvents
+);
+
+
+
+router.get(
+    "/:id",
+    authenticateToken,
+    requireRole("ADMIN", "SUPERVISOR"),
+    getEvent
+);
+
+
+
+router.post(
+    "/",
+    authenticateToken,
+    requireRole("ADMIN", "SUPERVISOR"),
+    createEvent
+);
+
+
+router.put(
+    "/:id",
+    authenticateToken,
+    requireRole("ADMIN", "SUPERVISOR"),
+    updateEvent
+);
+
+
+
+router.delete(
+    "/:id",
+    authenticateToken,
+    requireRole("ADMIN", "SUPERVISOR"),
+    deleteEvent
+);
+
+
+module.exports = router;
