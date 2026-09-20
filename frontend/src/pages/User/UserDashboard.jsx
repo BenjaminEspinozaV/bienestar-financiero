@@ -25,6 +25,12 @@ import StatCard
 import AdminTable
     from "../../components/userComponents/AdminTable";
 
+import EventForm
+    from "../../components/EventsComponents/EventForm";
+
+import EventTable
+    from "../../components/EventsComponents/EventTable";
+
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
@@ -57,6 +63,8 @@ function UserDashboard() {
         refreshData,
         setRefreshData
     ] = useState(0);
+
+
 
 
     // =================================
@@ -110,6 +118,11 @@ function UserDashboard() {
 
     const isSupervisor =
         role === "SUPERVISOR";
+
+
+    const [activeTab, setActiveTab] = useState(
+        isAdmin ? "supervisores" : "eventos"
+    );
 
 
     // =================================
@@ -427,8 +440,11 @@ function UserDashboard() {
                                     {isAdmin && (
 
                                         <button
-                                            className="dashboard-tab active"
+                                            className={`dashboard-tab ${
+                                                activeTab === "supervisores" ? "active" : ""
+                                            }`}
                                             type="button"
+                                            onClick={() => setActiveTab("supervisores")}
                                         >
                                             ♙ Supervisores de sede
                                         </button>
@@ -437,14 +453,11 @@ function UserDashboard() {
 
 
                                     <button
-                                        className={
-                                            `dashboard-tab ${
-                                                isSupervisor
-                                                    ? "active"
-                                                    : ""
-                                            }`
-                                        }
+                                        className={`dashboard-tab ${
+                                            activeTab === "eventos" ? "active" : ""
+                                        }`}
                                         type="button"
+                                        onClick={() => setActiveTab("eventos")}
                                     >
                                         □ Eventos
                                     </button>
@@ -476,7 +489,7 @@ function UserDashboard() {
                                     ADMIN
                                 ========================= */}
 
-                                {isAdmin && (
+                                {isAdmin && activeTab === "supervisores" && (
 
                                     <>
 
@@ -566,7 +579,7 @@ function UserDashboard() {
                                     SUPERVISOR
                                 ========================= */}
 
-                                {isSupervisor && (
+                                {isSupervisor && activeTab !== "eventos" && (
 
                                     <section className="supervisor-welcome">
 
@@ -590,6 +603,36 @@ function UserDashboard() {
                                             </p>
 
                                         </div>
+
+                                    </section>
+
+                                )}
+
+                                {activeTab === "eventos" && (
+
+                                    <section className="events-section">
+
+                                        <div className="events-header">
+
+                                            <div>
+                                                <span className="dashboard-eyebrow">
+                                                    GESTIÓN DE EVENTOS
+                                                </span>
+
+                                                <h2>
+                                                    Eventos
+                                                </h2>
+
+                                                <p>
+                                                    Administra la agenda de eventos del observatorio.
+                                                </p>
+                                            </div>
+
+                                        </div>
+
+                                        <EventForm />
+
+                                        <EventTable />
 
                                     </section>
 
