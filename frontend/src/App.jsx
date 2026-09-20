@@ -12,6 +12,9 @@ import Home
 import Methodology
     from "./pages/Methodology/Methodology";
 
+import About
+    from "./pages/About/AboutPulso";
+
 import Login
     from "./pages/Login/Login";
 
@@ -42,6 +45,11 @@ function App() {
                 <Route
                     path="/methodology"
                     element={<Methodology />}
+                />
+
+                <Route
+                    path="/about"
+                    element={<About />}
                 />
 
 
