@@ -3,6 +3,7 @@ const cors = require("cors");
 const userRoutes = require("../routes/userRoutes");
 const branchRoutes = require("../routes/branchRoutes");
 const communeRoutes = require("../routes/communeRoutes");
+const indicatorRoutes = require("../routes/indicatorRoutes");
 const authRoutes =
     require("../routes/authRoutes");
 const app = express();
@@ -13,6 +14,7 @@ app.use("/pulsoApi/users", userRoutes);
 app.use("/pulsoApi/branches", branchRoutes);
 app.use("/pulsoApi/communes", communeRoutes);
 app.use("/pulsoApi/auth", authRoutes);
+app.use("/api/indicators", indicatorRoutes);
 app.get("/", (req, res) => {
     res.json({
         message: "API del Observatorio Financiero"
