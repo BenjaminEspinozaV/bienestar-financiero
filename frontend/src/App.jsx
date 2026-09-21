@@ -3,19 +3,32 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 
 import Home from './pages/Home/Home';
 import Methodology from './pages/Methodology/Methodology';
+import PrivateSector from "./pages/PrivateSector/PrivateSector";
 
-function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
+import Header from "./components/Header";
+import Footer from "./components/Footer";
 
-        <Route path="/" element={<Home />} />
+function App() { 
+  return ( 
+    <BrowserRouter> 
 
-        <Route path="/methodology" element={<Methodology />} />
+      <Header />
+
+      <Routes> 
+ 
+        <Route path="/" element={<Home />} /> 
+ 
+        <Route path="/methodology" element={<Methodology />} /> 
+ 
+        <Route path="/private-sector" element={<PrivateSector />} /> 
 
       </Routes>
-    </BrowserRouter>
-  );
-}
+
+      <Footer />
+
+    </BrowserRouter> 
+  ); 
+} 
+
 
 export default App;
