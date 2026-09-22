@@ -18,6 +18,8 @@ import Login
 import UserDashboard
     from "./pages/User/UserDashboard";
 
+import PrivateSector
+    from "./pages/PrivateSector/PrivateSector";
 
 function App() {
 
@@ -48,6 +50,13 @@ function App() {
                 <Route
                     path="/user-dashboard"
                     element={<UserDashboard />}
+                />
+
+                <Route
+                    path="/private-sector"
+                    element={
+                        <PrivateSector />
+                    }
                 />
 
             </Routes>
