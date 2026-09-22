@@ -117,11 +117,182 @@ async function getIceHistory() {
     return rows;
 }
 
+async function createPrivateSector(data) {
+
+
+    const [result] = await db.query(`
+
+        INSERT INTO privatesector
+        (
+            semester,
+            companyCount,
+            ICE,
+            positiveCount,
+            uploadBy,
+            uploadDate
+        )
+
+        VALUES (?, ?, ?, ?, ?, NOW())
+
+    `,
+
+    [
+
+        data.semester,
+
+        data.companyCount,
+
+        data.ICE,
+
+        data.positiveCount,
+
+        data.uploadBy
+
+    ]);
+
+
+    return result.insertId;
+
+}
+
+
+
+
+
+async function createMacroExpectation(
+    data
+) {
+
+
+    await db.query(`
+
+        INSERT INTO macroeconomicexpectations
+
+        (
+            name,
+            count,
+            questionNumber,
+            PrivateSector_id
+        )
+
+        VALUES (?, ?, ?, ?)
+
+    `,
+
+    [
+
+        data.name,
+
+        data.count,
+
+        data.questionNumber,
+
+        data.privateSectorId
+
+    ]);
+
+
+}
+
+
+
+
+
+
+async function createEconomicBarrier(
+    data
+){
+
+
+    await db.query(`
+
+        INSERT INTO economicbarrier
+
+        (
+            name,
+            count,
+            PrivateSector_id
+        )
+
+        VALUES (?, ?, ?)
+
+    `,
+
+    [
+
+        data.name,
+
+        data.count,
+
+        data.privateSectorId
+
+    ]);
+
+
+}
+
+async function createFile(data){
+
+
+    const [result] = await db.query(`
+
+        INSERT INTO file
+        (
+            URL,
+            name,
+            type
+        )
+
+        VALUES (?,?,?)
+
+    `,
+    [
+
+        data.URL,
+
+        data.name,
+
+        data.type
+
+    ]);
+
+
+
+    return result.insertId;
+
+}
+
+async function getUploadHistory(){
+
+    const [rows] = await db.query(`
+
+        SELECT
+            id,
+            name,
+            type,
+            uploadedDate,
+            URL
+        FROM file
+        ORDER BY uploadedDate DESC
+
+    `);
+
+
+    return rows;
+
+}
 
 module.exports = {
     getPeriods,
     getPrivateSectorBySemester,
     getMacroExpectations,
     getEconomicBarriers,
-    getIceHistory
+    getIceHistory,
+    
+
+    createPrivateSector,
+    createMacroExpectation,
+    createEconomicBarrier,
+    createFile,
+    getUploadHistory
 };

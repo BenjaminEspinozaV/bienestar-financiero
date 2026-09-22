@@ -1,0 +1,14 @@
+tipo,nombre,cantidad,pregunta
+macro,Aumentará significativamente PIB,15,1
+macro,Aumentará levemente PIB,20,1
+macro,Se mantendrá estable PIB,6,1
+macro,Aumentará inflación,25,2
+macro,Se mantendrá estable inflación,16,2
+macro,Disminuirá inflación,10,2
+macro,Depreciación tipo cambio,18,3
+macro,Tipo de cambio estable,22,3
+macro,Apreciación tipo cambio,5,3
+barrier,Logística y costo de transporte,25,
+barrier,Financiamiento y Tipo de Cambio,18,
+barrier,Certificaciones sanitarias,12,
+barrier,Burocracia y acuerdos comerciales,10,

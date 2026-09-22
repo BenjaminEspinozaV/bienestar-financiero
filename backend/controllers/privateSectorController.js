@@ -1,6 +1,11 @@
 const privateSectorModel =
     require("../models/privateSector");
 
+const excelService =
+require("../services/excelService");
+
+const csvService =
+require("../services/csvService");
 
 function toNumber(value) {
 
@@ -626,7 +631,537 @@ async function getDashboard(
 
 }
 
+async function createManual(
+    req,
+    res
+){
+
+
+    try {
+
+
+        const data = req.body;
+
+
+
+        const privateSectorId =
+            await privateSectorModel
+            .createPrivateSector({
+
+                semester:
+                data.semester,
+
+
+                companyCount:
+                data.companyCount,
+
+
+                ICE:
+                data.ICE,
+
+
+                positiveCount:
+                data.positiveCount,
+
+
+                uploadBy:
+                data.uploadBy
+
+            });
+
+
+
+
+        await privateSectorModel
+        .createMacroExpectation({
+
+            name:
+            "PIB",
+
+            count:
+            data.pib,
+
+            questionNumber:
+            1,
+
+            privateSectorId
+
+        });
+
+
+
+
+
+        await privateSectorModel
+        .createMacroExpectation({
+
+            name:
+            "Inflación",
+
+            count:
+            data.inflacion,
+
+            questionNumber:
+            2,
+
+            privateSectorId
+
+        });
+
+
+
+
+
+
+        await privateSectorModel
+        .createMacroExpectation({
+
+            name:
+            "Tipo de cambio",
+
+            count:
+            data.tipoCambio,
+
+            questionNumber:
+            3,
+
+            privateSectorId
+
+        });
+
+
+
+
+
+
+
+        await privateSectorModel
+        .createEconomicBarrier({
+
+            name:
+            data.barrier1,
+
+            count:
+            1,
+
+            privateSectorId
+
+        });
+
+
+
+        await privateSectorModel
+        .createEconomicBarrier({
+
+            name:
+            data.barrier2,
+
+            count:
+            1,
+
+            privateSectorId
+
+        });
+
+
+
+        await privateSectorModel
+        .createEconomicBarrier({
+
+            name:
+            data.barrier3,
+
+            count:
+            1,
+
+            privateSectorId
+
+        });
+
+
+
+
+
+        res.json({
+
+            message:
+            "Datos guardados correctamente",
+
+            id:
+            privateSectorId
+
+        });
+
+
+
+    }
+
+    catch(error){
+
+
+        console.log(error);
+
+
+        res.status(500).json({
+
+            message:
+            "Error al guardar información"
+
+        });
+
+
+    }
+
+
+}
+
+async function uploadExcel(req,res){
+
+
+    try{
+
+
+        if(!req.file){
+
+            return res.status(400).json({
+
+                message:
+                "No se recibió archivo"
+
+            });
+
+        }
+
+        const fileId =
+        await privateSectorModel.createFile({
+
+            URL:
+            req.file.path,
+
+            name:
+            req.file.originalname,
+
+            type:
+            "EXCEL"
+
+        });
+
+        const excelData =
+        excelService.processExcel(
+            req.file.path
+        );
+
+
+
+        console.log(
+            excelData
+        );
+
+
+
+        const privateSectorId =
+        await privateSectorModel.createPrivateSector({
+
+            semester:
+            "S2 2026",
+
+
+            companyCount:
+            41,
+
+
+            ICE:
+            60,
+
+
+            positiveCount:
+            excelData.positiveCount,
+
+
+            uploadBy:
+            5,
+
+            file_id:fileId
+
+        });
+
+
+
+
+
+        // GUARDAR EXPECTATIVAS MACRO
+
+
+        for(
+            const item of excelData.macro
+        ){
+
+
+            await privateSectorModel
+            .createMacroExpectation({
+
+                name:
+                item.name,
+
+
+                count:
+                item.count,
+
+
+                questionNumber:
+                item.questionNumber,
+
+
+                privateSectorId
+
+            });
+
+
+        }
+
+
+
+
+
+        // GUARDAR BARRERAS
+
+
+        for(
+            const barrier in excelData.barriers
+        ){
+
+
+            await privateSectorModel
+            .createEconomicBarrier({
+
+                name:
+                barrier,
+
+
+                count:
+                excelData.barriers[barrier],
+
+
+                privateSectorId
+
+            });
+
+
+        }
+
+
+
+
+
+        res.json({
+
+            message:
+            "Excel cargado correctamente",
+
+
+            id:
+            privateSectorId
+
+        });
+
+
+
+    }
+
+
+    catch(error){
+
+
+        console.log(error);
+
+
+        res.status(500).json({
+
+            message:
+            "Error cargando Excel"
+
+        });
+
+
+    }
+
+
+}
+
+async function uploadCSV(req,res){
+
+
+    try{
+
+
+        if(!req.file){
+
+            
+            return res.status(400).json({
+
+                message:"No se recibió archivo"
+
+            });
+
+        }
+
+        const fileId =
+
+        await privateSectorModel.createFile({
+
+            URL:
+            req.file.path,
+
+            name:
+            req.file.originalname,
+
+            type:
+            "CSV"
+
+        });
+
+
+        const rows =
+        await csvService.readCSV(
+            req.file.path
+        );
+
+
+
+        console.log(rows);
+
+
+
+        let privateSectorId =
+
+        await privateSectorModel.createPrivateSector({
+
+            semester:"S2 2026",
+
+            companyCount:41,
+
+            ICE:60,
+
+            positiveCount:0,
+
+            uploadBy:5
+
+        });
+
+
+
+
+
+        for(const row of rows){
+
+
+            if(row.tipo === "macro"){
+
+
+                await privateSectorModel
+                .createMacroExpectation({
+
+                    name:row.nombre,
+
+                    count:Number(row.cantidad),
+
+                    questionNumber:
+                    Number(row.pregunta),
+
+                    privateSectorId
+
+                });
+
+
+            }
+
+
+
+            if(row.tipo === "barrier"){
+
+
+                await privateSectorModel
+                .createEconomicBarrier({
+
+                    name:row.nombre,
+
+                    count:Number(row.cantidad),
+
+                    privateSectorId
+
+                });
+
+
+            }
+
+
+        }
+
+
+
+
+        res.json({
+
+            message:
+            "CSV cargado correctamente",
+
+            id:
+            privateSectorId
+
+        });
+
+
+    }
+
+
+    catch(error){
+
+
+        console.log(error);
+
+
+        res.status(500).json({
+
+            message:
+            "Error cargando CSV"
+
+        });
+
+
+    }
+
+
+}
+
+async function getHistory(req,res){
+
+    try{
+
+        const data =
+        await privateSectorModel.getUploadHistory();
+
+
+        res.json(data);
+
+
+    }catch(error){
+
+        console.log(error);
+
+        res.status(500).json({
+
+            message:"Error obteniendo historial"
+
+        });
+
+    }
+
+}
 
 module.exports = {
-    getDashboard
+    getDashboard,
+    createManual,
+    uploadExcel,
+    uploadCSV,
+    getHistory
 };

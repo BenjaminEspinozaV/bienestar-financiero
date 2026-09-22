@@ -21,6 +21,9 @@ import UserDashboard
 import PrivateSector
     from "./pages/PrivateSector/PrivateSector";
 
+import PrivateSectorUpload
+from "./pages/PrivateSectorUpload/PrivateSectorUpload";
+
 function App() {
 
     return (
@@ -56,6 +59,13 @@ function App() {
                     path="/private-sector"
                     element={
                         <PrivateSector />
+                    }
+                />
+
+                <Route
+                    path="/private-sector-upload"
+                    element={
+                        <PrivateSectorUpload />
                     }
                 />
 

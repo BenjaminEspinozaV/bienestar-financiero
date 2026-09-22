@@ -1,14 +1,12 @@
-const express =
-    require("express");
+const express = require("express");
 
 const privateSectorController =
-    require(
-        "../controllers/privateSectorController"
-    );
+    require("../controllers/privateSectorController");
 
+const upload = require("../config/multer");
 
-const router =
-    express.Router();
+const router = express.Router();
+
 
 
 router.get(
@@ -17,5 +15,31 @@ router.get(
 );
 
 
-module.exports =
-    router;
+
+router.post(
+    "/manual",
+    privateSectorController.createManual
+);
+
+router.post(
+
+    "/upload-excel",
+
+    upload.single("file"),
+
+    privateSectorController.uploadExcel
+
+);
+
+router.post(
+    "/upload-csv",
+    upload.single("file"),
+    privateSectorController.uploadCSV
+);
+
+router.get(
+    "/history",
+    privateSectorController.getHistory
+);
+
+module.exports = router;
