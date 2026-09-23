@@ -1,0 +1,2084 @@
+import React, {
+    useEffect,
+    useMemo,
+    useState
+} from "react";
+
+
+import {
+    LineChart,
+    Line,
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
+    ResponsiveContainer
+} from "recharts";
+
+
+import Header
+    from "../../components/Header";
+
+import Footer
+    from "../../components/Footer";
+
+
+import {
+    getPrivateSectorDashboard
+} from "../../services/privateSectorService";
+
+
+import "./PrivateSector.css";
+
+
+
+function formatNumber(
+    value,
+    decimals = 1
+) {
+
+    const number =
+        Number(value);
+
+
+    if (
+        !Number.isFinite(number)
+    ) {
+
+        return "0.0";
+    }
+
+
+    return number.toFixed(
+        decimals
+    );
+}
+
+
+
+function formatVariation(
+    value
+) {
+
+    if (
+        value === null
+        ||
+        value === undefined
+    ) {
+
+        return "Sin dato anterior";
+    }
+
+
+    const number =
+        Number(value);
+
+
+    const sign =
+        number > 0
+            ? "+"
+            : "";
+
+
+    return `${sign}${number.toFixed(2)} pts`;
+}
+
+
+
+function CustomTooltip({
+    active,
+    payload,
+    label,
+    type = "count"
+}) {
+
+    if (
+        !active
+        ||
+        !payload
+        ||
+        payload.length === 0
+    ) {
+
+        return null;
+    }
+
+
+    const item =
+        payload[0].payload;
+
+
+    return (
+
+        <div
+            className="private-sector-tooltip"
+        >
+
+            <strong>
+                {
+                    label
+                    ||
+                    item.name
+                    ||
+                    item.semester
+                }
+            </strong>
+
+
+            {
+                type === "ice"
+
+                    ?
+
+                    (
+                        <span>
+                            {
+                                formatNumber(
+                                    item.value,
+                                    2
+                                )
+                            } pts
+                        </span>
+                    )
+
+                    :
+
+                    (
+                        <>
+
+                            <span>
+                                {item.count} empresas
+                            </span>
+
+
+                            {
+                                item.percentage
+                                !==
+                                undefined
+                                &&
+                                (
+                                    <small>
+                                        {
+                                            formatNumber(
+                                                item.percentage,
+                                                1
+                                            )
+                                        }%
+                                    </small>
+                                )
+                            }
+
+                        </>
+                    )
+            }
+
+        </div>
+
+    );
+}
+
+
+
+function EmptyChart({
+    message
+}) {
+
+    return (
+
+        <div
+            className="private-sector-empty-chart"
+        >
+
+            {message}
+
+        </div>
+
+    );
+}
+
+
+
+function PrivateSector() {
+
+    /*
+        Tab principal
+    */
+
+    const [
+        tab,
+        setTab
+    ] = useState("ice");
+
+
+    /*
+        Subtab de expectativas
+    */
+
+    const [
+        macroTab,
+        setMacroTab
+    ] = useState("pib");
+
+
+    /*
+        Semestre seleccionado
+    */
+
+    const [
+        selectedSemester,
+        setSelectedSemester
+    ] = useState("");
+
+
+    /*
+        Información de la API
+    */
+
+    const [
+        data,
+        setData
+    ] = useState(null);
+
+
+    const [
+        loading,
+        setLoading
+    ] = useState(true);
+
+
+    const [
+        error,
+        setError
+    ] = useState("");
+
+
+
+    async function loadDashboard(
+        semester = ""
+    ) {
+
+        try {
+
+            setLoading(true);
+
+            setError("");
+
+
+            const result =
+                await getPrivateSectorDashboard(
+                    semester
+                );
+
+
+            setData(result);
+
+
+            if (
+                result.summary
+                ?.semester
+            ) {
+
+                setSelectedSemester(
+                    String(
+                        result.summary.semester
+                    )
+                );
+
+            }
+
+
+        } catch (err) {
+
+            setError(
+
+                err.message
+                ||
+                "No se pudo cargar la información"
+
+            );
+
+
+        } finally {
+
+            setLoading(false);
+
+        }
+
+    }
+
+
+
+    /*
+        Carga inicial
+    */
+
+    useEffect(
+        () => {
+
+            loadDashboard();
+
+        },
+        []
+    );
+
+
+
+    /*
+        Construcción dinámica
+        de las cinco tarjetas
+    */
+
+    const cards =
+        useMemo(
+            () => {
+
+                if (
+                    !data?.summary
+                ) {
+
+                    return [];
+                }
+
+
+                const {
+                    summary,
+                    macroSummary
+                } = data;
+
+
+                return [
+
+                    {
+                        title:
+                            "ICE · ÍNDICE DE CONFIANZA EMPRESARIAL",
+
+                        value:
+                            formatNumber(
+                                summary.ice,
+                                2
+                            ),
+
+                        unit:
+                            "pts",
+
+                        color:
+                            "cyan",
+
+                        detail:
+                            `Periodo ${summary.semester}`
+                    },
+
+
+                    {
+                        title:
+                            "PROPENSIÓN A INVERTIR",
+
+                        value:
+                            formatNumber(
+                                summary
+                                    .investmentPercentage,
+                                1
+                            ),
+
+                        unit:
+                            "%",
+
+                        color:
+                            "green",
+
+                        detail:
+                            `${summary.positiveCount} de ${summary.companyCount} empresas`
+                    },
+
+
+                    {
+                        title:
+                            "EXPECTATIVA PIB",
+
+                        value:
+                            formatNumber(
+                                macroSummary
+                                    ?.pib
+                                    ?.percentage,
+                                1
+                            ),
+
+                        unit:
+                            "%",
+
+                        color:
+                            "purple",
+
+                        detail:
+                            macroSummary
+                                ?.pib
+                                ?.name
+                            ||
+                            "Sin datos"
+                    },
+
+
+                    {
+                        title:
+                            "EXPECTATIVA INFLACIÓN",
+
+                        value:
+                            formatNumber(
+                                macroSummary
+                                    ?.inflation
+                                    ?.percentage,
+                                1
+                            ),
+
+                        unit:
+                            "%",
+
+                        color:
+                            "yellow",
+
+                        detail:
+                            macroSummary
+                                ?.inflation
+                                ?.name
+                            ||
+                            "Sin datos"
+                    },
+
+
+                    {
+                        title:
+                            "EXPECTATIVA TIPO DE CAMBIO",
+
+                        value:
+                            formatNumber(
+                                macroSummary
+                                    ?.exchangeRate
+                                    ?.percentage,
+                                1
+                            ),
+
+                        unit:
+                            "%",
+
+                        color:
+                            "white",
+
+                        detail:
+                            macroSummary
+                                ?.exchangeRate
+                                ?.name
+                            ||
+                            "Sin datos"
+                    }
+
+                ];
+
+            },
+            [data]
+        );
+
+
+
+    const macroOptions = [
+
+        {
+            key: "pib",
+            label: "PIB"
+        },
+
+        {
+            key: "inflation",
+            label: "Inflación"
+        },
+
+        {
+            key: "exchangeRate",
+            label: "Tipo de cambio"
+        }
+
+    ];
+
+
+
+    const currentMacroData =
+        data
+            ?.macro
+            ?.[macroTab]
+        ||
+        [];
+
+
+    /*
+        La primera barrera
+        viene ordenada por count DESC
+    */
+
+    const mainBarrier =
+        data
+            ?.barriers
+            ?.[0]
+        ||
+        null;
+
+
+
+    async function
+    handleSemesterChange(
+        event
+    ) {
+
+        const semester =
+            event.target.value;
+
+
+        setSelectedSemester(
+            semester
+        );
+
+
+        await loadDashboard(
+            semester
+        );
+
+    }
+
+
+
+    /*
+        Cargando
+    */
+
+    if (
+        loading
+        &&
+        !data
+    ) {
+
+        return (
+
+            <>
+
+                <Header />
+
+
+                <main
+                    className="
+                        private-sector-page
+                        private-sector-state-page
+                    "
+                >
+
+                    <div
+                        className="private-sector-state-card"
+                    >
+
+                        <span
+                            className="private-sector-loader"
+                        />
+
+
+                        <h2>
+                            Cargando Sector Privado
+                        </h2>
+
+
+                        <p>
+                            Consultando los indicadores
+                            registrados en la base de datos.
+                        </p>
+
+                    </div>
+
+                </main>
+
+
+                <Footer />
+
+            </>
+
+        );
+
+    }
+
+
+
+    /*
+        Error
+    */
+
+    if (
+        error
+        &&
+        !data
+    ) {
+
+        return (
+
+            <>
+
+                <Header />
+
+
+                <main
+                    className="
+                        private-sector-page
+                        private-sector-state-page
+                    "
+                >
+
+                    <div
+                        className="private-sector-state-card"
+                    >
+
+                        <span
+                            className="private-sector-state-label"
+                        >
+                            ERROR DE CONEXIÓN
+                        </span>
+
+
+                        <h2>
+                            No se pudo cargar
+                            el Sector Privado
+                        </h2>
+
+
+                        <p>
+                            {error}
+                        </p>
+
+
+                        <button
+                            type="button"
+                            onClick={
+                                () =>
+                                    loadDashboard()
+                            }
+                        >
+
+                            Reintentar
+
+                        </button>
+
+                    </div>
+
+                </main>
+
+
+                <Footer />
+
+            </>
+
+        );
+
+    }
+
+
+
+    /*
+        BD vacía
+    */
+
+    if (
+        !data?.summary
+    ) {
+
+        return (
+
+            <>
+
+                <Header />
+
+
+                <main
+                    className="
+                        private-sector-page
+                        private-sector-state-page
+                    "
+                >
+
+                    <div
+                        className="private-sector-state-card"
+                    >
+
+                        <span
+                            className="private-sector-state-label"
+                        >
+                            SECTOR PRIVADO
+                        </span>
+
+
+                        <h2>
+                            Aún no existen datos cargados
+                        </h2>
+
+
+                        <p>
+                            El dashboard se mostrará
+                            cuando exista un periodo registrado.
+                        </p>
+
+                    </div>
+
+                </main>
+
+
+                <Footer />
+
+            </>
+
+        );
+
+    }
+
+
+
+    return (
+
+        <>
+
+            <Header />
+
+
+            <main
+                className="private-sector-page"
+            >
+
+
+                {/* HERO */}
+
+                <section
+                    className="private-sector-hero"
+                >
+
+                    <div
+                        className="private-sector-hero-left"
+                    >
+
+                        <p
+                            className="private-sector-overline"
+                        >
+                            OBSERVATORIO · SECTOR PRIVADO
+                        </p>
+
+
+                        <h1>
+
+                            Expectativas del Sector
+
+                            <br />
+
+                            Privado Exportador
+
+                        </h1>
+
+
+                        <p
+                            className="private-sector-description"
+                        >
+
+                            Termómetro del sentimiento
+                            empresarial boliviano:
+                            propensión a invertir,
+                            expectativas macroeconómicas
+                            y percepción de barreras
+                            al comercio exterior.
+
+                        </p>
+
+                    </div>
+
+
+
+                    <div
+                        className="private-sector-meta"
+                    >
+
+
+                        <div
+                            className="private-sector-meta-row"
+                        >
+
+                            <span>
+                                empresas exportadoras
+                            </span>
+
+                            <strong>
+                                {
+                                    data
+                                        .summary
+                                        .companyCount
+                                }
+                            </strong>
+
+                        </div>
+
+
+
+                        <div
+                            className="private-sector-meta-row"
+                        >
+
+                            <span>
+                                Encuesta semestral
+                            </span>
+
+                            <strong>
+                                {
+                                    data
+                                        .summary
+                                        .semester
+                                }
+                            </strong>
+
+                        </div>
+
+
+
+                        <div
+                            className="private-sector-meta-row"
+                        >
+
+                            <span>
+                                Cobertura
+                            </span>
+
+                            <strong>
+                                Nacional
+                            </strong>
+
+                        </div>
+
+
+
+                        <label
+                            className="private-sector-period-filter"
+                        >
+
+                            <span>
+                                PERIODO
+                            </span>
+
+
+                            <select
+                                value={
+                                    selectedSemester
+                                }
+                                onChange={
+                                    handleSemesterChange
+                                }
+                                disabled={
+                                    loading
+                                }
+                            >
+
+                                {
+                                    data
+                                        .periods
+                                        .map(
+                                            (period) => (
+
+                                                <option
+                                                    key={
+                                                        period.id
+                                                    }
+                                                    value={
+                                                        period.semester
+                                                    }
+                                                >
+
+                                                    {
+                                                        period.semester
+                                                    }
+
+                                                </option>
+
+                                            )
+                                        )
+                                }
+
+                            </select>
+
+                        </label>
+
+                    </div>
+
+                </section>
+
+
+
+                {/* ERROR PEQUEÑO */}
+
+                {
+                    error
+                    &&
+                    (
+                        <div
+                            className="private-sector-inline-error"
+                        >
+                            {error}
+                        </div>
+                    )
+                }
+
+
+
+                {/* KPI */}
+
+                <section
+                    className="private-sector-kpi-grid"
+                >
+
+                    {
+                        cards.map(
+                            (card) => (
+
+                                <article
+                                    className="private-sector-kpi-card"
+                                    key={
+                                        card.title
+                                    }
+                                >
+
+                                    <h3>
+                                        {card.title}
+                                    </h3>
+
+
+                                    <div
+                                        className={
+                                            `private-sector-kpi-value ${card.color}`
+                                        }
+                                    >
+
+                                        {card.value}
+
+                                        <span>
+                                            {card.unit}
+                                        </span>
+
+                                    </div>
+
+
+                                    <p>
+                                        {card.detail}
+                                    </p>
+
+                                </article>
+
+                            )
+                        )
+                    }
+
+                </section>
+
+
+
+                {/* DASHBOARD */}
+
+                <section
+                    className="private-sector-dashboard"
+                >
+
+
+                    <div
+                        className="private-sector-tabs"
+                    >
+
+
+                        <button
+                            type="button"
+                            className={
+                                tab === "ice"
+                                    ? "active"
+                                    : ""
+                            }
+                            onClick={
+                                () =>
+                                    setTab("ice")
+                            }
+                        >
+
+                            ICE Histórico
+
+                        </button>
+
+
+
+                        <button
+                            type="button"
+                            className={
+                                tab === "invest"
+                                    ? "active"
+                                    : ""
+                            }
+                            onClick={
+                                () =>
+                                    setTab("invest")
+                            }
+                        >
+
+                            Propensión a Invertir
+
+                        </button>
+
+
+
+                        <button
+                            type="button"
+                            className={
+                                tab === "macro"
+                                    ? "active"
+                                    : ""
+                            }
+                            onClick={
+                                () =>
+                                    setTab("macro")
+                            }
+                        >
+
+                            Expectativas Macro
+
+                        </button>
+
+
+
+                        <button
+                            type="button"
+                            className={
+                                tab === "barrier"
+                                    ? "active"
+                                    : ""
+                            }
+                            onClick={
+                                () =>
+                                    setTab("barrier")
+                            }
+                        >
+
+                            Barreras al Comercio
+
+                        </button>
+
+                    </div>
+
+
+
+                    <div
+                        className="private-sector-chart-box"
+                    >
+
+
+                        {/* ICE */}
+
+                        {
+                            tab === "ice"
+                            &&
+                            (
+                                <>
+
+                                    <div
+                                        className="private-sector-chart-heading"
+                                    >
+
+                                        <div>
+
+                                            <span>
+                                                ÍNDICE DE CONFIANZA EMPRESARIAL
+                                            </span>
+
+                                            <h2>
+                                                ICE · Evolución por periodo
+                                            </h2>
+
+                                        </div>
+
+
+                                        <p>
+                                            Escala de 0 a 100 puntos.
+                                        </p>
+
+                                    </div>
+
+
+
+                                    {
+                                        data
+                                            .iceHistory
+                                            .length
+                                        >
+                                        0
+
+                                        ?
+
+                                        (
+
+                                            <ResponsiveContainer
+                                                width="100%"
+                                                height={320}
+                                            >
+
+                                                <LineChart
+                                                    data={
+                                                        data
+                                                            .iceHistory
+                                                    }
+                                                    margin={{
+                                                        top: 20,
+                                                        right: 20,
+                                                        left: 0,
+                                                        bottom: 5
+                                                    }}
+                                                >
+
+                                                    <CartesianGrid
+                                                        stroke="rgba(148,163,184,0.10)"
+                                                        vertical={false}
+                                                    />
+
+
+                                                    <XAxis
+                                                        dataKey="semester"
+                                                        stroke="#70819f"
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                    />
+
+
+                                                    <YAxis
+                                                        domain={[
+                                                            0,
+                                                            100
+                                                        ]}
+                                                        stroke="#70819f"
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                    />
+
+
+                                                    <Tooltip
+                                                        content={
+                                                            <CustomTooltip
+                                                                type="ice"
+                                                            />
+                                                        }
+                                                    />
+
+
+                                                    <Line
+                                                        type="monotone"
+                                                        dataKey="value"
+                                                        stroke="#22d3ee"
+                                                        strokeWidth={3}
+                                                        dot={{
+                                                            r: 5,
+                                                            fill: "#22d3ee"
+                                                        }}
+                                                        activeDot={{
+                                                            r: 7
+                                                        }}
+                                                    />
+
+                                                </LineChart>
+
+                                            </ResponsiveContainer>
+
+                                        )
+
+                                        :
+
+                                        (
+                                            <EmptyChart
+                                                message="No existe histórico del ICE."
+                                            />
+                                        )
+                                    }
+
+
+
+                                    <div
+                                        className="private-sector-small-boxes"
+                                    >
+
+                                        <div>
+
+                                            <span>
+                                                Periodo actual
+                                            </span>
+
+                                            <strong>
+                                                {
+                                                    data
+                                                        .summary
+                                                        .semester
+                                                }
+                                            </strong>
+
+                                        </div>
+
+
+                                        <div>
+
+                                            <span>
+                                                ICE registrado
+                                            </span>
+
+                                            <strong>
+
+                                                {
+                                                    formatNumber(
+                                                        data
+                                                            .summary
+                                                            .ice,
+                                                        2
+                                                    )
+                                                } pts
+
+                                            </strong>
+
+                                        </div>
+
+
+                                        <div>
+
+                                            <span>
+                                                Variación semestral
+                                            </span>
+
+                                            <strong>
+
+                                                {
+                                                    formatVariation(
+                                                        data
+                                                            .comparison
+                                                            .variation
+                                                    )
+                                                }
+
+                                            </strong>
+
+                                        </div>
+
+
+                                        <div>
+
+                                            <span>
+                                                Tendencia
+                                            </span>
+
+                                            <strong>
+                                                {
+                                                    data
+                                                        .comparison
+                                                        .trend
+                                                }
+                                            </strong>
+
+                                        </div>
+
+                                    </div>
+
+                                </>
+                            )
+                        }
+
+
+
+                        {/* INVERSIÓN */}
+
+                        {
+                            tab === "invest"
+                            &&
+                            (
+                                <>
+
+                                    <div
+                                        className="private-sector-chart-heading"
+                                    >
+
+                                        <div>
+
+                                            <span>
+                                                PROPENSIÓN A INVERTIR
+                                            </span>
+
+                                            <h2>
+                                                Empresas con intención de inversión
+                                            </h2>
+
+                                        </div>
+
+
+                                        <p>
+
+                                            {
+                                                data
+                                                    .summary
+                                                    .positiveCount
+                                            }
+
+                                            {" "}de{" "}
+
+                                            {
+                                                data
+                                                    .summary
+                                                    .companyCount
+                                            }
+
+                                            {" "}empresas respondieron afirmativamente.
+
+                                        </p>
+
+                                    </div>
+
+
+
+                                    <ResponsiveContainer
+                                        width="100%"
+                                        height={320}
+                                    >
+
+                                        <BarChart
+                                            data={
+                                                data
+                                                    .investment
+                                            }
+                                            layout="vertical"
+                                            margin={{
+                                                top: 15,
+                                                right: 30,
+                                                left: 25,
+                                                bottom: 5
+                                            }}
+                                        >
+
+                                            <CartesianGrid
+                                                stroke="rgba(148,163,184,0.10)"
+                                                horizontal={false}
+                                            />
+
+
+                                            <XAxis
+                                                type="number"
+                                                domain={[
+                                                    0,
+                                                    data
+                                                        .summary
+                                                        .companyCount
+                                                    ||
+                                                    1
+                                                ]}
+                                                stroke="#70819f"
+                                                tickLine={false}
+                                                axisLine={false}
+                                            />
+
+
+                                            <YAxis
+                                                dataKey="name"
+                                                type="category"
+                                                width={60}
+                                                stroke="#9fb3d5"
+                                                tickLine={false}
+                                                axisLine={false}
+                                            />
+
+
+                                            <Tooltip
+                                                content={
+                                                    <CustomTooltip />
+                                                }
+                                            />
+
+
+                                            <Bar
+                                                dataKey="count"
+                                                fill="#22d3ee"
+                                                radius={[
+                                                    0,
+                                                    8,
+                                                    8,
+                                                    0
+                                                ]}
+                                                maxBarSize={44}
+                                            />
+
+                                        </BarChart>
+
+                                    </ResponsiveContainer>
+
+
+
+                                    <div
+                                        className="private-sector-invest-summary"
+                                    >
+
+                                        <div>
+
+                                            <span>
+                                                Propensión
+                                            </span>
+
+                                            <strong>
+
+                                                {
+                                                    formatNumber(
+                                                        data
+                                                            .summary
+                                                            .investmentPercentage,
+                                                        1
+                                                    )
+                                                }%
+
+                                            </strong>
+
+                                        </div>
+
+
+                                        <p>
+
+                                            La propensión se calcula
+                                            automáticamente utilizando
+                                            positiveCount y companyCount
+                                            almacenados en la base de datos.
+
+                                        </p>
+
+                                    </div>
+
+                                </>
+                            )
+                        }
+
+
+
+                        {/* MACRO */}
+
+                        {
+                            tab === "macro"
+                            &&
+                            (
+                                <>
+
+                                    <div
+                                        className="private-sector-chart-heading"
+                                    >
+
+                                        <div>
+
+                                            <span>
+                                                EXPECTATIVAS MACROECONÓMICAS
+                                            </span>
+
+                                            <h2>
+                                                Percepción de las empresas exportadoras
+                                            </h2>
+
+                                        </div>
+
+
+                                        <p>
+                                            Resultados del periodo{" "}
+                                            {
+                                                data
+                                                    .summary
+                                                    .semester
+                                            }.
+                                        </p>
+
+                                    </div>
+
+
+
+                                    <div
+                                        className="private-sector-macro-tabs"
+                                    >
+
+                                        {
+                                            macroOptions.map(
+                                                (option) => (
+
+                                                    <button
+                                                        key={
+                                                            option.key
+                                                        }
+                                                        type="button"
+                                                        className={
+                                                            macroTab
+                                                            ===
+                                                            option.key
+
+                                                                ?
+                                                                "active"
+
+                                                                :
+                                                                ""
+                                                        }
+                                                        onClick={
+                                                            () =>
+                                                                setMacroTab(
+                                                                    option.key
+                                                                )
+                                                        }
+                                                    >
+
+                                                        {
+                                                            option.label
+                                                        }
+
+                                                    </button>
+
+                                                )
+                                            )
+                                        }
+
+                                    </div>
+
+
+
+                                    {
+                                        currentMacroData
+                                            .length
+                                        >
+                                        0
+
+                                        ?
+
+                                        (
+
+                                            <ResponsiveContainer
+                                                width="100%"
+                                                height={360}
+                                            >
+
+                                                <BarChart
+                                                    data={
+                                                        currentMacroData
+                                                    }
+                                                    layout="vertical"
+                                                    margin={{
+                                                        top: 10,
+                                                        right: 30,
+                                                        left: 90,
+                                                        bottom: 5
+                                                    }}
+                                                >
+
+                                                    <CartesianGrid
+                                                        stroke="rgba(148,163,184,0.10)"
+                                                        horizontal={false}
+                                                    />
+
+
+                                                    <XAxis
+                                                        type="number"
+                                                        domain={[
+                                                            0,
+                                                            data
+                                                                .summary
+                                                                .companyCount
+                                                            ||
+                                                            1
+                                                        ]}
+                                                        stroke="#70819f"
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                    />
+
+
+                                                    <YAxis
+                                                        dataKey="name"
+                                                        type="category"
+                                                        width={210}
+                                                        stroke="#9fb3d5"
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                        tick={{
+                                                            fontSize: 12
+                                                        }}
+                                                    />
+
+
+                                                    <Tooltip
+                                                        content={
+                                                            <CustomTooltip />
+                                                        }
+                                                    />
+
+
+                                                    <Bar
+                                                        dataKey="count"
+                                                        fill="#9b8afb"
+                                                        radius={[
+                                                            0,
+                                                            8,
+                                                            8,
+                                                            0
+                                                        ]}
+                                                        maxBarSize={36}
+                                                    />
+
+                                                </BarChart>
+
+                                            </ResponsiveContainer>
+
+                                        )
+
+                                        :
+
+                                        (
+                                            <EmptyChart
+                                                message="No existen respuestas para este indicador."
+                                            />
+                                        )
+                                    }
+
+                                </>
+                            )
+                        }
+
+
+
+                        {/* BARRERAS */}
+
+                        {
+                            tab === "barrier"
+                            &&
+                            (
+                                <>
+
+                                    <div
+                                        className="private-sector-chart-heading"
+                                    >
+
+                                        <div>
+
+                                            <span>
+                                                BARRERAS AL COMERCIO EXTERIOR
+                                            </span>
+
+                                            <h2>
+                                                Principales barreras percibidas
+                                            </h2>
+
+                                        </div>
+
+
+                                        <p>
+                                            Cantidad de menciones
+                                            registradas por barrera.
+                                        </p>
+
+                                    </div>
+
+
+
+                                    {
+                                        data
+                                            .barriers
+                                            .length
+                                        >
+                                        0
+
+                                        ?
+
+                                        (
+
+                                            <ResponsiveContainer
+                                                width="100%"
+                                                height={400}
+                                            >
+
+                                                <BarChart
+                                                    data={
+                                                        data
+                                                            .barriers
+                                                    }
+                                                    layout="vertical"
+                                                    margin={{
+                                                        top: 10,
+                                                        right: 30,
+                                                        left: 120,
+                                                        bottom: 5
+                                                    }}
+                                                >
+
+                                                    <CartesianGrid
+                                                        stroke="rgba(148,163,184,0.10)"
+                                                        horizontal={false}
+                                                    />
+
+
+                                                    <XAxis
+                                                        type="number"
+                                                        stroke="#70819f"
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                    />
+
+
+                                                    <YAxis
+                                                        dataKey="name"
+                                                        type="category"
+                                                        width={250}
+                                                        stroke="#9fb3d5"
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                        tick={{
+                                                            fontSize: 12
+                                                        }}
+                                                    />
+
+
+                                                    <Tooltip
+                                                        content={
+                                                            <CustomTooltip />
+                                                        }
+                                                    />
+
+
+                                                    <Bar
+                                                        dataKey="count"
+                                                        fill="#ff4d55"
+                                                        radius={[
+                                                            0,
+                                                            8,
+                                                            8,
+                                                            0
+                                                        ]}
+                                                        maxBarSize={34}
+                                                    />
+
+                                                </BarChart>
+
+                                            </ResponsiveContainer>
+
+                                        )
+
+                                        :
+
+                                        (
+                                            <EmptyChart
+                                                message="No existen barreras registradas."
+                                            />
+                                        )
+                                    }
+
+                                </>
+                            )
+                        }
+
+                    </div>
+
+                </section>
+
+
+
+                {/* INSIGHTS */}
+
+                <section
+                    className="private-sector-insights"
+                >
+
+                    <span
+                        className="private-sector-overline"
+                    >
+                        LECTURA DEL PERIODO
+                    </span>
+
+
+                    <h2>
+                        Insights del sector
+                    </h2>
+
+
+                    <p
+                        className="private-sector-insights-description"
+                    >
+
+                        Hallazgos calculados con los
+                        datos registrados para el periodo{" "}
+
+                        {
+                            data
+                                .summary
+                                .semester
+                        }.
+
+                    </p>
+
+
+
+                    <div
+                        className="private-sector-insight-grid"
+                    >
+
+
+                        <article>
+
+                            <h3
+                                className="cyan-title"
+                            >
+                                ICE REGISTRADO
+                            </h3>
+
+                            <p>
+
+                                El ICE del periodo{" "}
+
+                                {
+                                    data
+                                        .summary
+                                        .semester
+                                }
+
+                                {" "}es de{" "}
+
+                                {
+                                    formatNumber(
+                                        data
+                                            .summary
+                                            .ice,
+                                        2
+                                    )
+                                }
+
+                                {" "}pts.
+
+                            </p>
+
+                        </article>
+
+
+
+                        <article>
+
+                            <h3
+                                className="green-title"
+                            >
+                                PROPENSIÓN A INVERTIR
+                            </h3>
+
+                            <p>
+
+                                {
+                                    data
+                                        .summary
+                                        .positiveCount
+                                }
+
+                                {" "}de{" "}
+
+                                {
+                                    data
+                                        .summary
+                                        .companyCount
+                                }
+
+                                {" "}empresas presentan intención de invertir,
+                                equivalente al{" "}
+
+                                {
+                                    formatNumber(
+                                        data
+                                            .summary
+                                            .investmentPercentage,
+                                        1
+                                    )
+                                }%.
+
+                            </p>
+
+                        </article>
+
+
+
+                        <article>
+
+                            <h3
+                                className="purple-title"
+                            >
+                                EXPECTATIVA DEL PIB
+                            </h3>
+
+                            <p>
+
+                                La respuesta más frecuente es “
+                                {
+                                    data
+                                        .macroSummary
+                                        .pib
+                                        ?.name
+                                    ||
+                                    "Sin datos"
+                                }”,
+                                con{" "}
+
+                                {
+                                    data
+                                        .macroSummary
+                                        .pib
+                                        ?.count
+                                    ||
+                                    0
+                                }
+
+                                {" "}empresas ({
+
+                                    formatNumber(
+                                        data
+                                            .macroSummary
+                                            .pib
+                                            ?.percentage,
+                                        1
+                                    )
+
+                                }%).
+
+                            </p>
+
+                        </article>
+
+
+
+                        <article>
+
+                            <h3
+                                className="yellow-title"
+                            >
+                                INFLACIÓN
+                            </h3>
+
+                            <p>
+
+                                “{
+                                    data
+                                        .macroSummary
+                                        .inflation
+                                        ?.name
+                                    ||
+                                    "Sin datos"
+                                }”
+                                concentra{" "}
+
+                                {
+                                    data
+                                        .macroSummary
+                                        .inflation
+                                        ?.count
+                                    ||
+                                    0
+                                }
+
+                                {" "}respuestas ({
+
+                                    formatNumber(
+                                        data
+                                            .macroSummary
+                                            .inflation
+                                            ?.percentage,
+                                        1
+                                    )
+
+                                }%).
+
+                            </p>
+
+                        </article>
+
+
+
+                        <article>
+
+                            <h3
+                                className="cyan-title"
+                            >
+                                TIPO DE CAMBIO
+                            </h3>
+
+                            <p>
+
+                                “{
+                                    data
+                                        .macroSummary
+                                        .exchangeRate
+                                        ?.name
+                                    ||
+                                    "Sin datos"
+                                }”
+                                registra{" "}
+
+                                {
+                                    data
+                                        .macroSummary
+                                        .exchangeRate
+                                        ?.count
+                                    ||
+                                    0
+                                }
+
+                                {" "}respuestas ({
+
+                                    formatNumber(
+                                        data
+                                            .macroSummary
+                                            .exchangeRate
+                                            ?.percentage,
+                                        1
+                                    )
+
+                                }%).
+
+                            </p>
+
+                        </article>
+
+
+
+                        <article>
+
+                            <h3
+                                className="red-title"
+                            >
+                                BARRERA PRINCIPAL
+                            </h3>
+
+                            <p>
+
+                                {
+                                    mainBarrier
+
+                                    ?
+
+                                    `${mainBarrier.name} es la barrera con más menciones: ${mainBarrier.count} (${formatNumber(mainBarrier.percentage, 1)}%).`
+
+                                    :
+
+                                    "No existen barreras registradas."
+                                }
+
+                            </p>
+
+                        </article>
+
+
+                    </div>
+
+                </section>
+
+
+            </main>
+
+
+            <Footer />
+
+        </>
+
+    );
+
+}
+
+
+export default PrivateSector;

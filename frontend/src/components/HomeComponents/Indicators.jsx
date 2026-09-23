@@ -1,4 +1,22 @@
+import { useEffect, useState } from 'react';
+
 function Indicators() {
+  const [indicators, setIndicators] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+      fetch('http://localhost:3000/api/indicators')
+          .then((response) => response.json())
+          .then((data) => {
+              setIndicators(data);
+              setLoading(false);
+          })
+          .catch((error) => {
+              console.error('Error al obtener los indicadores:', error);
+              setLoading(false);
+          });
+  }, []);
+
   return (
     <section>
       <div className="section-header">
@@ -38,7 +56,8 @@ function Indicators() {
           </div>
 
           <div className="kpi-value ind-val-bcb">
-            6.96 <span className="kpi-unit">Bs/USD</span>
+            {loading ? '...' : indicators?.tipoCambio?.valor?.toFixed(2)}
+            <span className="kpi-unit">Bs/USD</span>
           </div>
         </div>
 
@@ -54,23 +73,23 @@ function Indicators() {
           </div>
 
           <div className="kpi-value ind-val-ine">
-            4.12 <span className="kpi-unit">%</span>
+              {loading ? '...' : indicators?.inflacion?.anual_pct?.toFixed(2)}
+              <span className="kpi-unit">%</span>
           </div>
         </div>
 
         <div className="ind-card">
           <div className="ind-header">
-            <span className="kpi-label">
-              TASA ACTIVA PROMEDIO
-            </span>
+            <span className="kpi-label">TASA DE INTERÉS ACTIVA</span>
 
             <span className="ind-source source-asfi">
-              ASFI
+              BM
             </span>
           </div>
 
           <div className="kpi-value ind-val-asfi">
-            11.85 <span className="kpi-unit">%</span>
+              {loading ? '...' : indicators?.tasaActiva?.value?.toFixed(2)}
+              <span className="kpi-unit">%</span>
           </div>
         </div>
 
@@ -86,7 +105,8 @@ function Indicators() {
           </div>
 
           <div className="kpi-value ind-val-bm">
-            68.4 <span className="kpi-unit">pts</span>
+              {loading ? '...' : indicators?.findex?.value?.toFixed(2)}
+              <span className="kpi-unit">%</span>
           </div>
         </div>
 

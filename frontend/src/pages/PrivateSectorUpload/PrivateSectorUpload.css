@@ -1,0 +1,762 @@
+.upload-page {
+
+
+    min-height:
+    100vh;
+
+
+    background:
+    #060912;
+
+
+    color:
+    white;
+
+
+    padding:
+    50px 5%;
+
+
+}
+
+
+
+
+.upload-header {
+
+
+    margin-bottom:
+    40px;
+
+
+}
+
+
+
+
+.upload-title h1 {
+
+
+    font-family:
+    "Playfair Display",
+    serif;
+
+
+    font-size:
+    45px;
+
+
+    margin:
+    0 0 10px;
+
+
+}
+
+
+
+.upload-title p {
+
+
+    color:
+    #8fa3c7;
+
+
+    font-size:
+    18px;
+
+
+}
+
+
+
+
+
+.upload-badges {
+
+
+    display:flex;
+
+
+    gap:
+    12px;
+
+
+    margin-top:
+    20px;
+
+
+}
+
+
+
+.upload-badges span {
+
+
+    border:
+    1px solid
+    rgba(
+        148,
+        163,
+        184,
+        .3
+    );
+
+
+    padding:
+    8px 18px;
+
+
+    border-radius:
+    6px;
+
+
+    color:
+    #b8c7e6;
+
+
+}
+
+
+
+
+
+
+
+.upload-tabs {
+
+
+    display:flex;
+
+
+    width:
+    fit-content;
+
+
+    border:
+    1px solid
+    rgba(
+        148,
+        163,
+        184,
+        .2
+    );
+
+
+    border-radius:
+    12px;
+
+
+    overflow:hidden;
+
+
+    margin-bottom:
+    40px;
+
+
+}
+
+
+
+.upload-tabs button {
+
+
+    padding:
+    15px 35px;
+
+
+    background:
+    transparent;
+
+
+    border:
+    none;
+
+
+    color:
+    #9eb0d0;
+
+
+    cursor:pointer;
+
+
+    font-size:
+    16px;
+
+
+}
+
+
+
+.upload-tabs button.active {
+
+
+    background:
+    rgba(
+        34,
+        211,
+        238,
+        .12
+    );
+
+
+    color:
+    #22d3ee;
+
+
+}
+
+
+
+
+
+
+
+.upload-alert {
+
+
+    padding:
+    18px;
+
+
+    border:
+    1px solid
+    rgba(
+        234,
+        179,
+        8,
+        .35
+    );
+
+
+    background:
+    rgba(
+        234,
+        179,
+        8,
+        .05
+    );
+
+
+    border-radius:
+    10px;
+
+
+    margin-bottom:
+    35px;
+
+
+}
+
+
+
+.upload-alert strong {
+
+
+    color:
+    #facc15;
+
+
+    margin-right:
+    8px;
+
+
+}
+
+
+
+
+
+
+.manual-content h2 {
+
+
+    font-family:
+    "Playfair Display",
+    serif;
+
+
+    font-size:
+    34px;
+
+
+    margin-bottom:
+    30px;
+
+
+}
+
+
+
+
+
+
+.manual-grid {
+
+
+    display:grid;
+
+
+    grid-template-columns:
+    repeat(3,1fr);
+
+
+    gap:
+    30px;
+
+
+}
+
+
+
+
+
+.manual-card {
+
+
+    background:
+    #101629;
+
+
+    border:
+    1px solid
+    rgba(
+        148,
+        163,
+        184,
+        .15
+    );
+
+
+    border-radius:
+    15px;
+
+
+    padding:
+    25px;
+
+
+}
+
+
+
+
+.manual-card h3 {
+
+
+    color:
+    #9db5ff;
+
+
+    font-size:
+    14px;
+
+
+    letter-spacing:
+    .12em;
+
+
+    margin-bottom:
+    25px;
+
+
+}
+
+
+
+
+
+.manual-card label {
+
+
+    display:flex;
+
+
+    flex-direction:
+    column;
+
+
+    gap:
+    8px;
+
+
+    color:
+    #9fb2d4;
+
+
+    margin-bottom:
+    20px;
+
+
+}
+
+
+
+
+.manual-card input {
+
+
+    background:
+    #070b15;
+
+
+    border:
+    1px solid
+    rgba(
+        148,
+        163,
+        184,
+        .2
+    );
+
+
+    color:
+    white;
+
+
+    padding:
+    14px;
+
+
+    border-radius:
+    8px;
+
+
+}
+
+
+
+
+.save-button {
+
+
+    width:
+    100%;
+
+
+    margin-top:
+    35px;
+
+
+    padding:
+    15px;
+
+
+    border-radius:
+    10px;
+
+
+    background:
+    #22d3ee;
+
+
+    border:none;
+
+
+    color:
+    #06101a;
+
+
+    font-size:
+    16px;
+
+
+    cursor:pointer;
+
+
+}
+
+
+
+
+
+.excel-content {
+
+
+    padding:
+    40px;
+
+
+    background:
+    #101629;
+
+
+    border-radius:
+    15px;
+
+
+}
+
+.manual-form{
+
+    display:grid;
+
+    grid-template-columns:
+    repeat(3,1fr);
+
+    gap:25px;
+
+    margin-top:40px;
+
+}
+
+
+
+.form-card{
+
+    background:#101629;
+
+    padding:25px;
+
+    border-radius:15px;
+
+    border:
+    1px solid
+    rgba(148,163,184,.2);
+
+}
+
+
+
+.form-card h2{
+
+    color:#22d3ee;
+
+    margin-bottom:25px;
+
+}
+
+
+
+.form-card label{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:8px;
+
+    margin-bottom:20px;
+
+    color:#cbd5e1;
+
+}
+
+
+
+.form-card input{
+
+    padding:12px;
+
+    background:#070b14;
+
+    color:white;
+
+    border-radius:8px;
+
+    border:
+    1px solid
+    #334155;
+
+}
+
+
+
+.form-card small{
+
+    color:#f87171;
+
+}
+
+
+
+.save-button{
+
+    grid-column:
+    1/4;
+
+    padding:15px;
+
+    background:#22d3ee;
+
+    border:none;
+
+    border-radius:10px;
+
+    cursor:pointer;
+
+    font-size:16px;
+
+}
+
+.history-section {
+
+    margin-top: 60px;
+
+    width: 100%;
+
+}
+
+
+.history-section h2 {
+
+    font-family: Georgia, serif;
+
+    font-size: 32px;
+
+    margin-bottom: 5px;
+
+    color: white;
+
+}
+
+
+.history-count {
+
+    color: #69b7ff;
+
+    font-size: 20px;
+
+    margin-bottom: 30px;
+
+}
+
+
+
+.history-card {
+
+
+    width: 100%;
+
+    min-height: 110px;
+
+
+    background: #11172d;
+
+
+    border: 1px solid #27304d;
+
+
+    border-radius: 18px;
+
+
+    padding: 25px 28px;
+
+
+    margin-bottom: 18px;
+
+
+    display: flex;
+
+
+    justify-content: space-between;
+
+
+    align-items: center;
+
+
+}
+
+
+
+.history-info h3 {
+
+
+    margin: 0 0 10px;
+
+
+    font-family: "Courier New", monospace;
+
+
+    font-size: 18px;
+
+
+    color: #1dd6ff;
+
+
+}
+
+
+
+.history-info h3 span {
+
+
+    color: white;
+
+
+}
+
+
+
+.history-info p {
+
+
+    margin: 5px 0;
+
+
+    color: #9db8df;
+
+
+    font-size: 16px;
+
+
+}
+
+
+
+.history-actions {
+
+
+    display: flex;
+
+
+    align-items: center;
+
+
+    gap: 18px;
+
+
+}
+
+
+
+.status-ok {
+
+
+    border: 1px solid #00b879;
+
+
+    color: #00d98b;
+
+
+    padding: 7px 17px;
+
+
+    border-radius: 20px;
+
+
+    font-size: 14px;
+
+
+}
+
+
+
+.history-actions button {
+
+
+    background: transparent;
+
+
+    border: none;
+
+
+    color: #18d7ff;
+
+
+    font-size: 16px;
+
+
+    cursor: pointer;
+
+
+}

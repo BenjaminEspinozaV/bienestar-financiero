@@ -1,39 +1,126 @@
 import { useEffect, useMemo, useState } from "react";
-
 import { useNavigate } from "react-router-dom";
 
 import CreateSupervisorForm from "../../components/userComponents/CreateSupervisorForm";
 
 import { getUsers } from "../../services/userService";
-
 import { getBranches } from "../../services/branchService";
 
 import StatCard from "../../components/userComponents/StatCard";
-
 import AdminTable from "../../components/userComponents/AdminTable";
+
+import EventForm from "../../components/EventsComponents/EventForm";
+import EventTable from "../../components/EventsComponents/EventTable";
+
+import {
+  getEvents,
+  createEvent,
+  updateEvent,
+  deleteEvent,
+} from "../../services/eventService";
 
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
-import "./dashboard.css";
 import ImportarICA from "./ImportarICA";
+
+import "./dashboard.css";
 
 function UserDashboard() {
   const navigate = useNavigate();
 
   const [users, setUsers] = useState([]);
-
   const [branches, setBranches] = useState([]);
-
   const [loading, setLoading] = useState(true);
-
   const [error, setError] = useState("");
 
   const [showCreateForm, setShowCreateForm] = useState(false);
-
   const [refreshData, setRefreshData] = useState(0);
 
-  const [activeTab, setActiveTab] = useState("admin");
+  const [events, setEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(null);
+
+
+
+    // =================================
+    // USUARIO LOGEADO
+    // =================================
+
+    const [currentUser] =
+        useState(() => {
+
+            const storedUser =
+                localStorage.getItem("user");
+
+
+            if (!storedUser) {
+                return null;
+            }
+
+
+            try {
+
+                return JSON.parse(
+                    storedUser
+                );
+
+            } catch (error) {
+
+                console.error(
+                    "Error leyendo usuario:",
+                    error
+                );
+
+                return null;
+            }
+
+        });
+
+
+    // =================================
+    // ROL
+    // =================================
+
+    const role =
+        String(
+            currentUser?.role || ""
+        ).toUpperCase();
+
+
+    const isAdmin =
+        role === "ADMIN";
+
+
+    const isSupervisor =
+        role === "SUPERVISOR";
+
+
+    const [activeTab, setActiveTab] = useState(
+        isAdmin ? "supervisores" : "eventos"
+    );
+
+
+    // =================================
+    // CARGAR INFORMACIÓN ADMIN
+    // =================================
+
+    useEffect(() => {
+
+        async function loadAdminData() {
+
+            if (!isAdmin) {
+
+                setLoading(false);
+
+                return;
+            }
+
+
+            try {
+
+                setLoading(true);
+
 
   // =================================
   // USUARIO LOGEADO
@@ -163,9 +250,103 @@ function UserDashboard() {
     setRefreshData((previous) => previous + 1);
   };
 
-  // =================================
-  // CERRAR SESIÓN
-  // =================================
+// =================================
+// Eventos
+// =================================
+
+useEffect(() => {
+  async function loadEvents() {
+    try {
+      setEventsLoading(true);
+
+      const data = await getEvents();
+
+      setEvents(data);
+    } catch (error) {
+      console.error("Error cargando eventos:", error);
+    } finally {
+      setEventsLoading(false);
+    }
+  }
+
+  loadEvents();
+}, []);
+
+const handleEventCreated = async (eventData) => {
+  try {
+    const newEvent = await createEvent(eventData);
+
+    setEvents((currentEvents) => [...currentEvents, newEvent]);
+  } catch (error) {
+    console.error("Error creando evento:", error);
+    alert(error.message);
+  }
+};
+
+const handleEventDelete = async (id) => {
+  const confirmDelete = window.confirm(
+    "¿Estás seguro de eliminar este evento?"
+  );
+
+  if (!confirmDelete) {
+    return;
+  }
+
+  try {
+    await deleteEvent(id);
+
+    setEvents((currentEvents) =>
+      currentEvents.filter((event) => event.id !== id)
+    );
+  } catch (error) {
+    console.error("Error eliminando evento:", error);
+    alert(error.message);
+  }
+};
+
+const handleEventEdit = (event) => {
+  setEditingEvent(event);
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth",
+  });
+};
+
+const handleEventUpdated = async (id, eventData) => {
+  try {
+    const updatedEvent = await updateEvent(id, eventData);
+
+    setEvents((currentEvents) =>
+      currentEvents.map((event) =>
+        event.id === id ? updatedEvent : event
+      )
+    );
+
+    setEditingEvent(null);
+  } catch (error) {
+    console.error("Error al actualizar evento:", error);
+    alert(error.message);
+  }
+};
+
+const handleCancelEdit = () => {
+  setEditingEvent(null);
+};
+
+// =================================
+// CERRAR SESIÓN
+// =================================
+
+const handleLogout = () => {
+  localStorage.removeItem("token");
+
+  localStorage.removeItem("user");
+
+  navigate("/login", {
+    replace: true,
+  });
+};
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -231,106 +412,120 @@ function UserDashboard() {
                 </button>
               </section>
 
-              {/* =========================
-                                    TABS
-                                ========================= */}
-
               <div className="dashboard-tabs">
-                {isAdmin && (
-                  <button
-                    className={`dashboard-tab ${
-                      activeTab === "admin" ? "active" : ""
-                    }`}
-                    type="button"
-                    onClick={() => setActiveTab("admin")}
-                  >
-                    ♙ Supervisores de sede
-                  </button>
-                )}
+  {isAdmin && (
+    <button
+      className={`dashboard-tab ${
+        activeTab === "supervisores" ? "active" : ""
+      }`}
+      type="button"
+      onClick={() => setActiveTab("supervisores")}
+    >
+      ♙ Supervisores de sede
+    </button>
+  )}
 
-                <button
-                  className={`dashboard-tab ${isSupervisor ? "active" : ""}`}
-                  type="button"
-                >
-                  □ Eventos
-                </button>
+  <button
+    className={`dashboard-tab ${
+      activeTab === "eventos" ? "active" : ""
+    }`}
+    type="button"
+    onClick={() => setActiveTab("eventos")}
+  >
+    □ Eventos
+  </button>
 
-                <button
-                  className={`dashboard-tab ${
-                    activeTab === "ica" ? "active" : ""
-                  }`}
-                  type="button"
-                  onClick={() => setActiveTab("ica")}
-                >
-                  ▤ Cargar datos ICA
-                </button>
+  <button
+    className={`dashboard-tab ${
+      activeTab === "ica" ? "active" : ""
+    }`}
+    type="button"
+    onClick={() => setActiveTab("ica")}
+  >
+    ▤ Cargar datos ICA
+  </button>
 
-                {isAdmin && (
-                  <button className="dashboard-tab" type="button">
-                    ║ Cargar datos Sector Privado
-                  </button>
-                )}
-              </div>
+  {isAdmin && (
+    <button
+      className="dashboard-tab"
+      type="button"
+    >
+      ║ Cargar datos Sector Privado
+    </button>
+  )}
+</div>
 
-              {/* =========================
-                                    ADMIN
-                                ========================= */}
+{/* =========================
+    ADMIN
+========================= */}
 
-              {isAdmin && activeTab === "admin" && (
-                <>
-                  <section className="stats-grid">
-                    <StatCard title="TOTAL SUPERVISORES" value={total} />
+{isAdmin && activeTab === "supervisores" && (
+  <>
+    <section className="stats-grid">
+      <StatCard
+        title="TOTAL SUPERVISORES"
+        value={total}
+      />
 
-                    <StatCard title="ACTIVOS" value={active} variant="green" />
+      <StatCard
+        title="ACTIVOS"
+        value={active}
+        variant="green"
+      />
 
-                    <StatCard
-                      title="INACTIVOS"
-                      value={inactive}
-                      variant="yellow"
-                    />
+      <StatCard
+        title="INACTIVOS"
+        value={inactive}
+        variant="yellow"
+      />
 
-                    <StatCard
-                      title="SEDES CUBIERTAS"
-                      value={coveredBranches}
-                      variant="cyan"
-                    />
-                  </section>
+      <StatCard
+        title="SEDES CUBIERTAS"
+        value={coveredBranches}
+        variant="cyan"
+      />
+    </section>
 
-                  <div className="admin-actions">
-                    <button
-                      className="new-admin-button"
-                      type="button"
-                      onClick={() => setShowCreateForm(true)}
-                    >
-                      + Nuevo supervisor
-                    </button>
-                  </div>
+    <div className="admin-actions">
+      <button
+        className="new-admin-button"
+        type="button"
+        onClick={() => setShowCreateForm(true)}
+      >
+        + Nuevo supervisor
+      </button>
+    </div>
 
-                  {showCreateForm && (
-                    <CreateSupervisorForm
-                      onCancel={() => setShowCreateForm(false)}
-                      onSuccess={handleSupervisorCreated}
-                    />
-                  )}
+    {showCreateForm && (
+      <CreateSupervisorForm
+        onCancel={() => setShowCreateForm(false)}
+        onSuccess={handleSupervisorCreated}
+      />
+    )}
 
-                  <AdminTable
-                    supervisors={supervisorsWithBranches}
-                    onStatusChange={handleStatusChange}
-                  />
-                </>
-              )}
-              {isAdmin && activeTab === "ica" && <ImportarICA />}
-              {/* =========================
-                                    SUPERVISOR
-                                ========================= */}
+    <AdminTable
+      supervisors={supervisorsWithBranches}
+      onStatusChange={handleStatusChange}
+    />
+  </>
+)}
 
-              {isSupervisor && (
-                <section className="supervisor-welcome">
-                  <div className="supervisor-welcome-card">
-                    <span className="dashboard-eyebrow">ACCESO SUPERVISOR</span>
+{isAdmin && activeTab === "ica" && (
+  <ImportarICA />
+)}
 
-                    <h2>Bienvenido, {currentUser?.names}</h2>
+{/* =========================
+    SUPERVISOR
+========================= */}
 
+{isSupervisor && activeTab !== "eventos" && (
+  <section className="supervisor-welcome">
+    <div className="supervisor-welcome-card">
+      <span className="dashboard-eyebrow">
+        ACCESO SUPERVISOR
+      </span>
+
+      <h2>Bienvenido, {currentUser?.names}</h2>
                     <p>
                       Desde este panel puedes acceder a los módulos disponibles
                       para tu rol.
@@ -338,10 +533,63 @@ function UserDashboard() {
                   </div>
                 </section>
               )}
+<h2>
+  Bienvenido, {currentUser?.names}
+</h2>
 
-              {/* =========================
-                                    CERRAR SESIÓN
-                                ========================= */}
+<p>
+  Desde este panel puedes acceder a los módulos
+  disponibles para tu rol.
+</p>
+
+</div>
+
+</section>
+
+)}
+
+{activeTab === "eventos" && (
+
+  <section className="events-section">
+
+    <div className="events-header">
+
+      <div>
+        <span className="dashboard-eyebrow">
+          GESTIÓN DE EVENTOS
+        </span>
+
+        <h2>
+          Eventos
+        </h2>
+
+        <p>
+          Administra la agenda de eventos del observatorio.
+        </p>
+      </div>
+
+    </div>
+
+    <EventForm
+      onEventCreated={handleEventCreated}
+      onEventUpdated={handleEventUpdated}
+      editingEvent={editingEvent}
+      onCancelEdit={handleCancelEdit}
+    />
+
+    <EventTable
+      events={events}
+      onDelete={handleEventDelete}
+      onEdit={handleEventEdit}
+    />
+
+  </section>
+
+)}
+
+{/* =========================
+    CERRAR SESIÓN
+========================= */}
 
               <div className="dashboard-logout">
                 <button
