@@ -1,0 +1,166 @@
+const Event = require("../models/event");
+
+const getEvents = async (req, res) => {
+    try {
+        const events = await Event.getAllEvents();
+
+        res.json(events);
+    } catch (error) {
+        console.error("Error al obtener eventos:", error);
+
+        res.status(500).json({
+            message: "No se pudieron obtener los eventos"
+        });
+    }
+};
+
+const getEvent = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const event = await Event.getEventById(id);
+
+        if (!event) {
+            return res.status(404).json({
+                message: "Evento no encontrado"
+            });
+        }
+
+        res.json(event);
+    } catch (error) {
+        console.error("Error al obtener evento:", error);
+
+        res.status(500).json({
+            message: "No se pudo obtener el evento"
+        });
+    }
+};
+
+const createEvent = async (req, res) => {
+    try {
+        const {
+            title,
+            date,
+            modality,
+            location,
+            URL,
+            description,
+            file_id
+        } = req.body;
+
+        if (!title || !date || !modality || !location) {
+            return res.status(400).json({
+                message: "Título, fecha, modalidad y lugar son obligatorios"
+            });
+        }
+
+        const createdBy = req.user?.id || req.body.createdBy;
+
+        if (!createdBy) {
+            return res.status(400).json({
+                message: "No se pudo identificar al usuario creador"
+            });
+        }
+
+        const eventId = await Event.createEvent({
+            title,
+            date,
+            modality,
+            location,
+            URL,
+            description,
+            createdBy,
+            file_id
+        });
+
+        const newEvent = await Event.getEventById(eventId);
+
+        res.status(201).json(newEvent);
+    } catch (error) {
+        console.error("Error al crear evento:", error);
+
+        res.status(500).json({
+            message: "No se pudo crear el evento"
+        });
+    }
+};
+
+const updateEvent = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const {
+            title,
+            date,
+            modality,
+            location,
+            URL,
+            description,
+            file_id
+        } = req.body;
+
+        if (!title || !date || !modality || !location) {
+            return res.status(400).json({
+                message: "Título, fecha, modalidad y lugar son obligatorios"
+            });
+        }
+
+        const affectedRows = await Event.updateEvent(id, {
+            title,
+            date,
+            modality,
+            location,
+            URL,
+            description,
+            file_id
+        });
+
+        if (!affectedRows) {
+            return res.status(404).json({
+                message: "Evento no encontrado"
+            });
+        }
+
+        const updatedEvent = await Event.getEventById(id);
+
+        res.json(updatedEvent);
+    } catch (error) {
+        console.error("Error al actualizar evento:", error);
+
+        res.status(500).json({
+            message: "No se pudo actualizar el evento"
+        });
+    }
+};
+
+const deleteEvent = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const affectedRows = await Event.deleteEvent(id);
+
+        if (!affectedRows) {
+            return res.status(404).json({
+                message: "Evento no encontrado"
+            });
+        }
+
+        res.json({
+            message: "Evento eliminado correctamente"
+        });
+    } catch (error) {
+        console.error("Error al eliminar evento:", error);
+
+        res.status(500).json({
+            message: "No se pudo eliminar el evento"
+        });
+    }
+};
+
+module.exports = {
+    getEvents,
+    getEvent,
+    createEvent,
+    updateEvent,
+    deleteEvent
+};
