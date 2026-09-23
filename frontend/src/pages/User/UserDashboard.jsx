@@ -101,57 +101,6 @@ function UserDashboard() {
     );
 
 
-    // =================================
-    // CARGAR INFORMACIÓN ADMIN
-    // =================================
-
-    useEffect(() => {
-
-        async function loadAdminData() {
-
-            if (!isAdmin) {
-
-                setLoading(false);
-
-                return;
-            }
-
-
-            try {
-
-                setLoading(true);
-
-
-  // =================================
-  // USUARIO LOGEADO
-  // =================================
-
-  const [currentUser] = useState(() => {
-    const storedUser = localStorage.getItem("user");
-
-    if (!storedUser) {
-      return null;
-    }
-
-    try {
-      return JSON.parse(storedUser);
-    } catch (error) {
-      console.error("Error leyendo usuario:", error);
-
-      return null;
-    }
-  });
-
-  // =================================
-  // ROL
-  // =================================
-
-  const role = String(currentUser?.role || "").toUpperCase();
-
-  const isAdmin = role === "ADMIN";
-
-  const isSupervisor = role === "SUPERVISOR";
-
   // =================================
   // CARGAR INFORMACIÓN ADMIN
   // =================================
@@ -348,16 +297,6 @@ const handleLogout = () => {
   });
 };
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
-
-    localStorage.removeItem("user");
-
-    navigate("/login", {
-      replace: true,
-    });
-  };
-
   return (
     <>
       <Header />
@@ -532,21 +471,8 @@ const handleLogout = () => {
                     </p>
                   </div>
                 </section>
-              )}
-<h2>
-  Bienvenido, {currentUser?.names}
-</h2>
-
-<p>
-  Desde este panel puedes acceder a los módulos
-  disponibles para tu rol.
-</p>
-
-</div>
-
-</section>
-
 )}
+
 
 {activeTab === "eventos" && (
 
