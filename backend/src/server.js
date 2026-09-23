@@ -1,30 +1,33 @@
 const express = require("express");
 const cors = require("cors");
+
 const userRoutes = require("../routes/userRoutes");
 const branchRoutes = require("../routes/branchRoutes");
 const communeRoutes = require("../routes/communeRoutes");
+
 const indicatorRoutes = require("../routes/indicatorRoutes");
 const eventRoutes = require("../routes/eventRoutes");
-const authRoutes =
-    require("../routes/authRoutes");
-
-const privateSectorRoutes =
-    require(
-        "../routes/privateSectorRoutes"
-    );
+const authRoutes = require("../routes/authRoutes");
+const privateSectorRoutes = require("../routes/privateSectorRoutes");
+const icaRoutes = require("../routes/icaRoutes");
 
 const app = express();
-app.use(express.json());  
-app.use(express.urlencoded({ extended: true }));  
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(cors());
+
 app.use("/pulsoApi/users", userRoutes);
 app.use("/pulsoApi/branches", branchRoutes);
 app.use("/pulsoApi/communes", communeRoutes);
 app.use("/pulsoApi/auth", authRoutes);
 
+app.use("/pulsoApi/ica", icaRoutes);
+
 app.use("/pulsoApi/private-sector", privateSectorRoutes);
 app.use("/api/indicators", indicatorRoutes);
 app.use("/pulsoApi/events", eventRoutes);
+
 app.get("/", (req, res) => {
     res.json({
         message: "API del Observatorio Financiero"
