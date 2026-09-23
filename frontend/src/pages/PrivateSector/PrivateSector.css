@@ -1,0 +1,1283 @@
+.private-sector-page {
+    min-height: calc(100vh - 72px);
+
+    padding:
+        64px
+        10vw
+        0;
+
+    background:
+        radial-gradient(
+            circle at 78% 8%,
+            rgba(34, 211, 238, 0.05),
+            transparent 28%
+        ),
+        #070b14;
+
+    color: #f8fafc;
+
+    text-align: left;
+}
+
+
+/* HERO */
+
+.private-sector-hero {
+
+    display: grid;
+
+    grid-template-columns:
+        minmax(0, 1fr)
+        310px;
+
+    gap: 80px;
+
+    align-items: end;
+
+    padding:
+        28px
+        0
+        72px;
+}
+
+
+.private-sector-overline {
+
+    display: inline-block;
+
+    color: #8ba5c8;
+
+    letter-spacing: 0.24em;
+
+    font-size: 12px;
+
+    font-family:
+        ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        Monaco,
+        Consolas,
+        monospace;
+
+    text-transform: uppercase;
+}
+
+
+.private-sector-hero h1 {
+
+    margin:
+        24px
+        0
+        26px;
+
+    max-width: 850px;
+
+    color: #f5f2ea;
+
+    font-family:
+        "Playfair Display",
+        Georgia,
+        serif;
+
+    font-size:
+        clamp(
+            54px,
+            5.4vw,
+            82px
+        );
+
+    font-weight: 500;
+
+    line-height: 0.98;
+
+    letter-spacing: -0.045em;
+}
+
+
+.private-sector-description {
+
+    max-width: 760px;
+
+    color: #91a2bf;
+
+    font-size: 19px;
+
+    line-height: 1.7;
+}
+
+
+/* INFORMACIÓN DERECHA */
+
+.private-sector-meta {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 20px;
+
+    padding-bottom: 4px;
+}
+
+
+.private-sector-meta-row {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: baseline;
+
+    gap: 20px;
+
+    padding-bottom: 13px;
+
+    border-bottom:
+        1px solid
+        rgba(
+            148,
+            163,
+            184,
+            0.10
+        );
+}
+
+
+.private-sector-meta-row span {
+
+    color: #70819f;
+
+    font-size: 13px;
+}
+
+
+.private-sector-meta-row strong {
+
+    color: #22d3ee;
+
+    font-size: 18px;
+
+    font-weight: 600;
+
+    text-align: right;
+}
+
+
+/* FILTRO */
+
+.private-sector-period-filter {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    margin-top: 6px;
+}
+
+
+.private-sector-period-filter > span {
+
+    color: #70819f;
+
+    font-family:
+        ui-monospace,
+        Consolas,
+        monospace;
+
+    font-size: 10px;
+
+    letter-spacing: 0.18em;
+}
+
+
+.private-sector-period-filter select {
+
+    width: 100%;
+
+    min-height: 44px;
+
+    padding:
+        0
+        14px;
+
+    border:
+        1px solid
+        rgba(
+            34,
+            211,
+            238,
+            0.28
+        );
+
+    border-radius: 9px;
+
+    outline: none;
+
+    background: #080d1c;
+
+    color: #f5f2ea;
+
+    font: inherit;
+
+    cursor: pointer;
+}
+
+
+.private-sector-period-filter
+select:focus {
+
+    border-color: #22d3ee;
+
+    box-shadow:
+        0
+        0
+        0
+        3px
+        rgba(
+            34,
+            211,
+            238,
+            0.08
+        );
+}
+
+
+.private-sector-period-filter
+select:disabled {
+
+    opacity: 0.65;
+
+    cursor: wait;
+}
+
+
+/* KPIS */
+
+.private-sector-kpi-grid {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            5,
+            minmax(0, 1fr)
+        );
+
+    gap: 14px;
+
+    margin-bottom: 52px;
+}
+
+
+.private-sector-kpi-card {
+
+    min-height: 166px;
+
+    padding:
+        22px
+        22px
+        20px;
+
+    border:
+        1px solid
+        rgba(
+            148,
+            163,
+            184,
+            0.14
+        );
+
+    border-radius: 14px;
+
+    background:
+        rgba(
+            8,
+            11,
+            24,
+            0.86
+        );
+
+    display: flex;
+
+    flex-direction: column;
+
+    justify-content:
+        space-between;
+
+    transition:
+        border-color
+        180ms ease,
+        transform
+        180ms ease;
+}
+
+
+.private-sector-kpi-card:hover {
+
+    transform:
+        translateY(-2px);
+
+    border-color:
+        rgba(
+            34,
+            211,
+            238,
+            0.28
+        );
+}
+
+
+.private-sector-kpi-card h3 {
+
+    min-height: 34px;
+
+    margin: 0;
+
+    color: #9eacc3;
+
+    font-family:
+        ui-monospace,
+        Consolas,
+        monospace;
+
+    font-size: 10px;
+
+    font-weight: 500;
+
+    line-height: 1.55;
+
+    letter-spacing: 0.12em;
+}
+
+
+.private-sector-kpi-value {
+
+    margin:
+        13px
+        0
+        6px;
+
+    font-size:
+        clamp(
+            30px,
+            2.8vw,
+            43px
+        );
+
+    font-weight: 500;
+
+    line-height: 1;
+
+    letter-spacing: -0.04em;
+}
+
+
+.private-sector-kpi-value span {
+
+    margin-left: 6px;
+
+    font-size: 14px;
+
+    letter-spacing: 0;
+}
+
+
+.private-sector-kpi-value.cyan,
+.cyan-title {
+
+    color: #22d3ee;
+}
+
+
+.private-sector-kpi-value.green,
+.green-title {
+
+    color: #35d49a;
+}
+
+
+.private-sector-kpi-value.purple,
+.purple-title {
+
+    color: #9b8afb;
+}
+
+
+.private-sector-kpi-value.yellow,
+.yellow-title {
+
+    color: #ffc629;
+}
+
+
+.private-sector-kpi-value.white {
+
+    color: #f5f2ea;
+}
+
+
+.red-title {
+
+    color: #ff4d55;
+}
+
+
+.private-sector-kpi-card p {
+
+    margin: 0;
+
+    overflow: hidden;
+
+    color: #7588a8;
+
+    font-size: 12px;
+
+    line-height: 1.35;
+
+    text-overflow:
+        ellipsis;
+
+    white-space:
+        nowrap;
+}
+
+
+/* DASHBOARD */
+
+.private-sector-dashboard {
+
+    overflow: hidden;
+
+    border:
+        1px solid
+        rgba(
+            148,
+            163,
+            184,
+            0.14
+        );
+
+    border-radius: 18px;
+
+    background: #080b18;
+}
+
+
+.private-sector-tabs {
+
+    display: flex;
+
+    gap: 6px;
+
+    padding:
+        16px
+        18px;
+
+    border-bottom:
+        1px solid
+        rgba(
+            148,
+            163,
+            184,
+            0.12
+        );
+
+    overflow-x: auto;
+}
+
+
+.private-sector-tabs button,
+.private-sector-macro-tabs button {
+
+    border:
+        1px solid
+        transparent;
+
+    border-radius: 8px;
+
+    background:
+        transparent;
+
+    color: #8293af;
+
+    font-family: inherit;
+
+    font-size: 13px;
+
+    cursor: pointer;
+
+    transition:
+        all
+        160ms ease;
+}
+
+
+.private-sector-tabs button {
+
+    padding:
+        10px
+        15px;
+
+    white-space:
+        nowrap;
+}
+
+
+.private-sector-tabs button:hover,
+.private-sector-macro-tabs button:hover {
+
+    color: #f5f2ea;
+}
+
+
+.private-sector-tabs button.active,
+.private-sector-macro-tabs button.active {
+
+    border-color:
+        rgba(
+            34,
+            211,
+            238,
+            0.35
+        );
+
+    background:
+        rgba(
+            34,
+            211,
+            238,
+            0.07
+        );
+
+    color: #22d3ee;
+}
+
+
+.private-sector-chart-box {
+
+    min-height: 510px;
+
+    padding:
+        34px
+        34px
+        30px;
+}
+
+
+.private-sector-chart-heading {
+
+    display: flex;
+
+    justify-content:
+        space-between;
+
+    align-items:
+        flex-end;
+
+    gap: 30px;
+
+    margin-bottom: 28px;
+}
+
+
+.private-sector-chart-heading span {
+
+    color: #70819f;
+
+    font-family:
+        ui-monospace,
+        Consolas,
+        monospace;
+
+    font-size: 10px;
+
+    letter-spacing: 0.14em;
+}
+
+
+.private-sector-chart-heading h2 {
+
+    margin:
+        7px
+        0
+        0;
+
+    color: #f5f2ea;
+
+    font-family:
+        "Playfair Display",
+        Georgia,
+        serif;
+
+    font-size: 28px;
+
+    font-weight: 500;
+}
+
+
+.private-sector-chart-heading p {
+
+    max-width: 390px;
+
+    color: #70819f;
+
+    font-size: 13px;
+
+    text-align: right;
+}
+
+
+/* CAJAS DEL ICE */
+
+.private-sector-small-boxes {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            4,
+            minmax(0, 1fr)
+        );
+
+    gap: 12px;
+
+    margin-top: 24px;
+}
+
+
+.private-sector-small-boxes > div,
+.private-sector-invest-summary {
+
+    padding: 18px;
+
+    border:
+        1px solid
+        rgba(
+            148,
+            163,
+            184,
+            0.12
+        );
+
+    border-radius: 11px;
+
+    background:
+        rgba(
+            255,
+            255,
+            255,
+            0.012
+        );
+}
+
+
+.private-sector-small-boxes span,
+.private-sector-invest-summary span {
+
+    display: block;
+
+    margin-bottom: 8px;
+
+    color: #70819f;
+
+    font-size: 11px;
+}
+
+
+.private-sector-small-boxes strong,
+.private-sector-invest-summary strong {
+
+    color: #22d3ee;
+
+    font-size: 18px;
+
+    font-weight: 600;
+}
+
+
+/* INVERSIÓN */
+
+.private-sector-invest-summary {
+
+    display: grid;
+
+    grid-template-columns:
+        180px
+        1fr;
+
+    align-items: center;
+
+    gap: 24px;
+
+    margin-top: 20px;
+}
+
+
+.private-sector-invest-summary strong {
+
+    font-size: 30px;
+}
+
+
+.private-sector-invest-summary p {
+
+    color: #8293af;
+
+    font-size: 13px;
+
+    line-height: 1.6;
+}
+
+
+/* MACRO */
+
+.private-sector-macro-tabs {
+
+    display: flex;
+
+    gap: 8px;
+
+    margin-bottom: 18px;
+}
+
+
+.private-sector-macro-tabs button {
+
+    padding:
+        8px
+        13px;
+}
+
+
+/* TOOLTIP */
+
+.private-sector-tooltip {
+
+    min-width: 150px;
+
+    padding:
+        12px
+        14px;
+
+    border:
+        1px solid
+        #164e63;
+
+    border-radius: 10px;
+
+    background: #080d20;
+
+    box-shadow:
+        0
+        14px
+        30px
+        rgba(
+            0,
+            0,
+            0,
+            0.25
+        );
+}
+
+
+.private-sector-tooltip strong,
+.private-sector-tooltip span,
+.private-sector-tooltip small {
+
+    display: block;
+}
+
+
+.private-sector-tooltip strong {
+
+    margin-bottom: 7px;
+
+    color: #f5f2ea;
+
+    font-size: 12px;
+}
+
+
+.private-sector-tooltip span {
+
+    color: #22d3ee;
+
+    font-size: 13px;
+}
+
+
+.private-sector-tooltip small {
+
+    margin-top: 3px;
+
+    color: #91a2bf;
+}
+
+
+/* SIN DATOS */
+
+.private-sector-empty-chart {
+
+    height: 300px;
+
+    display: grid;
+
+    place-items: center;
+
+    border:
+        1px dashed
+        rgba(
+            148,
+            163,
+            184,
+            0.18
+        );
+
+    border-radius: 12px;
+
+    color: #70819f;
+
+    font-size: 14px;
+}
+
+
+/* INSIGHTS */
+
+.private-sector-insights {
+
+    padding:
+        82px
+        0
+        110px;
+}
+
+
+.private-sector-insights h2 {
+
+    margin:
+        8px
+        0
+        12px;
+
+    color: #f5f2ea;
+
+    font-family:
+        "Playfair Display",
+        Georgia,
+        serif;
+
+    font-size:
+        clamp(
+            38px,
+            4vw,
+            54px
+        );
+
+    font-weight: 500;
+
+    letter-spacing: -0.03em;
+}
+
+
+.private-sector-insights-description {
+
+    max-width: 760px;
+
+    margin-bottom: 35px;
+
+    color: #91a2bf;
+
+    font-size: 16px;
+}
+
+
+.private-sector-insight-grid {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            3,
+            minmax(0, 1fr)
+        );
+
+    gap: 16px;
+}
+
+
+.private-sector-insight-grid article {
+
+    min-height: 150px;
+
+    padding: 24px;
+
+    border:
+        1px solid
+        rgba(
+            148,
+            163,
+            184,
+            0.13
+        );
+
+    border-radius: 14px;
+
+    background: #080b18;
+}
+
+
+.private-sector-insight-grid h3 {
+
+    margin:
+        0
+        0
+        17px;
+
+    font-family:
+        ui-monospace,
+        Consolas,
+        monospace;
+
+    font-size: 10px;
+
+    font-weight: 600;
+
+    letter-spacing: 0.13em;
+}
+
+
+.private-sector-insight-grid p {
+
+    margin: 0;
+
+    color: #b1bfd4;
+
+    font-size: 14px;
+
+    line-height: 1.65;
+}
+
+
+/* ESTADOS */
+
+.private-sector-state-page {
+
+    min-height:
+        calc(
+            100vh - 72px
+        );
+
+    display: grid;
+
+    place-items: center;
+
+    padding-top: 90px;
+
+    padding-bottom: 90px;
+}
+
+
+.private-sector-state-card {
+
+    width:
+        min(
+            520px,
+            100%
+        );
+
+    padding: 40px;
+
+    border:
+        1px solid
+        rgba(
+            148,
+            163,
+            184,
+            0.14
+        );
+
+    border-radius: 16px;
+
+    background: #080b18;
+
+    text-align: center;
+}
+
+
+.private-sector-state-card h2 {
+
+    margin:
+        14px
+        0
+        10px;
+
+    color: #f5f2ea;
+
+    font-family:
+        "Playfair Display",
+        Georgia,
+        serif;
+
+    font-size: 28px;
+}
+
+
+.private-sector-state-card p {
+
+    color: #91a2bf;
+
+    font-size: 14px;
+}
+
+
+.private-sector-state-card button {
+
+    margin-top: 22px;
+
+    padding:
+        10px
+        18px;
+
+    border:
+        1px solid
+        rgba(
+            34,
+            211,
+            238,
+            0.35
+        );
+
+    border-radius: 8px;
+
+    background:
+        rgba(
+            34,
+            211,
+            238,
+            0.08
+        );
+
+    color: #22d3ee;
+
+    font: inherit;
+
+    cursor: pointer;
+}
+
+
+.private-sector-state-label {
+
+    color: #ff8b91;
+
+    font-family:
+        ui-monospace,
+        Consolas,
+        monospace;
+
+    font-size: 10px;
+
+    letter-spacing: 0.16em;
+}
+
+
+.private-sector-loader {
+
+    width: 28px;
+
+    height: 28px;
+
+    margin:
+        0
+        auto;
+
+    display: block;
+
+    border:
+        2px solid
+        rgba(
+            34,
+            211,
+            238,
+            0.18
+        );
+
+    border-top-color:
+        #22d3ee;
+
+    border-radius: 50%;
+
+    animation:
+        private-sector-spin
+        700ms
+        linear
+        infinite;
+}
+
+
+@keyframes private-sector-spin {
+
+    to {
+
+        transform:
+            rotate(360deg);
+
+    }
+}
+
+
+/* RESPONSIVE DEL MÓDULO */
+
+@media (
+    max-width: 1250px
+) {
+
+    .private-sector-page {
+
+        padding-left: 6vw;
+
+        padding-right: 6vw;
+    }
+
+
+    .private-sector-kpi-grid {
+
+        grid-template-columns:
+            repeat(
+                3,
+                minmax(0, 1fr)
+            );
+    }
+
+}
+
+
+@media (
+    max-width: 950px
+) {
+
+    .private-sector-hero {
+
+        grid-template-columns:
+            1fr;
+
+        gap: 38px;
+    }
+
+
+    .private-sector-meta {
+
+        max-width: 560px;
+    }
+
+
+    .private-sector-kpi-grid {
+
+        grid-template-columns:
+            repeat(
+                2,
+                minmax(0, 1fr)
+            );
+    }
+
+
+    .private-sector-small-boxes,
+    .private-sector-insight-grid {
+
+        grid-template-columns:
+            repeat(
+                2,
+                minmax(0, 1fr)
+            );
+    }
+
+
+    .private-sector-chart-heading {
+
+        align-items:
+            flex-start;
+
+        flex-direction:
+            column;
+    }
+
+
+    .private-sector-chart-heading p {
+
+        text-align: left;
+    }
+
+}
+
+
+@media (
+    max-width: 650px
+) {
+
+    .private-sector-page {
+
+        padding-left: 18px;
+
+        padding-right: 18px;
+    }
+
+
+    .private-sector-hero {
+
+        padding-top: 10px;
+
+        padding-bottom: 45px;
+    }
+
+
+    .private-sector-hero h1 {
+
+        font-size: 48px;
+    }
+
+
+    .private-sector-description {
+
+        font-size: 16px;
+    }
+
+
+    .private-sector-kpi-grid,
+    .private-sector-small-boxes,
+    .private-sector-insight-grid {
+
+        grid-template-columns:
+            1fr;
+    }
+
+
+    .private-sector-chart-box {
+
+        padding:
+            24px
+            16px;
+    }
+
+
+    .private-sector-tabs {
+
+        padding-left: 12px;
+
+        padding-right: 12px;
+    }
+
+
+    .private-sector-invest-summary {
+
+        grid-template-columns:
+            1fr;
+    }
+
+
+    .private-sector-macro-tabs {
+
+        overflow-x: auto;
+    }
+
+}

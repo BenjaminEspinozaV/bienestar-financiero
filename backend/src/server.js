@@ -7,6 +7,12 @@ const indicatorRoutes = require("../routes/indicatorRoutes");
 const eventRoutes = require("../routes/eventRoutes");
 const authRoutes =
     require("../routes/authRoutes");
+
+const privateSectorRoutes =
+    require(
+        "../routes/privateSectorRoutes"
+    );
+
 const app = express();
 app.use(express.json());  
 app.use(express.urlencoded({ extended: true }));  
@@ -15,6 +21,8 @@ app.use("/pulsoApi/users", userRoutes);
 app.use("/pulsoApi/branches", branchRoutes);
 app.use("/pulsoApi/communes", communeRoutes);
 app.use("/pulsoApi/auth", authRoutes);
+
+app.use("/pulsoApi/private-sector", privateSectorRoutes);
 app.use("/api/indicators", indicatorRoutes);
 app.use("/pulsoApi/events", eventRoutes);
 app.get("/", (req, res) => {
