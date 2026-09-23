@@ -11,28 +11,77 @@ import {
   Tooltip,
   Legend,
   CartesianGrid,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
+  Radar,
 } from "recharts";
 
 import "./DashboardICA.css";
 
 function DashboardICA() {
+  const subirArchivo = async () => {
+    if (!archivo) {
+      alert("Seleccione un archivo");
+      return;
+    }
+
+    const extensionesPermitidas = [".xlsx", ".xls"];
+
+    const nombre = archivo.name.toLowerCase();
+
+    const esExcel = extensionesPermitidas.some((ext) => nombre.endsWith(ext));
+
+    if (!esExcel) {
+      alert("Solo se permiten archivos Excel (.xlsx o .xls)");
+      return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("archivo", archivo);
+
+    try {
+      const response = await fetch(
+        "http://localhost:3000/pulsoApi/ica/importar",
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+
+      const data = await response.json();
+
+      alert(data.message);
+    } catch (error) {
+      console.error(error);
+
+      alert("Error al subir archivo");
+    }
+  };
   const [ranking, setRanking] = useState([]);
   const [activeTab, setActiveTab] = useState("ranking");
   const [perfil, setPerfil] = useState(null);
-
+  const [perfilesComuna, setPerfilesComuna] = useState([]);
+  const [comunaSeleccionada, setComunaSeleccionada] = useState(null);
   const [brecha, setBrecha] = useState([]);
-
+  const lider = ranking[0];
   useEffect(() => {
     obtenerRanking();
-    obtenerPerfil();
+    obtenerPerfilesComuna();
     obtenerBrecha();
   }, []);
 
   const obtenerRanking = async () => {
     try {
-      const response = await fetch("http://localhost:3000/api/ica/ranking");
+      const response = await fetch(
+        "http://localhost:3000/pulsoApi/ica/ranking",
+      );
 
       const data = await response.json();
+
+      console.log("RANKING:", data);
 
       setRanking(data);
     } catch (error) {
@@ -42,7 +91,7 @@ function DashboardICA() {
 
   const obtenerPerfil = async () => {
     try {
-      const response = await fetch("http://localhost:3000/api/ica/perfil");
+      const response = await fetch("http://localhost:3000/pulsoApi/ica/perfil");
 
       const data = await response.json();
 
@@ -54,7 +103,7 @@ function DashboardICA() {
 
   const obtenerBrecha = async () => {
     try {
-      const response = await fetch("http://localhost:3000/api/ica/brecha");
+      const response = await fetch("http://localhost:3000/pulsoApi/ica/brecha");
 
       const data = await response.json();
 
@@ -63,13 +112,106 @@ function DashboardICA() {
       console.error(error);
     }
   };
+  const obtenerPerfilesComuna = async () => {
+    try {
+      const response = await fetch(
+        "http://localhost:3000/pulsoApi/ica/perfil-comunas",
+      );
 
+      const data = await response.json();
+
+      setPerfilesComuna(data);
+
+      if (data.length > 0) {
+        setComunaSeleccionada(data[0]);
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  };
   const datosBrecha = brecha.map((item) => ({
     name: item.name,
     hombres: Number(item.icaMen),
     mujeres: Number(item.icaWomen),
     diferencia: Number(item.icaMen) - Number(item.icaWomen),
   }));
+  const promedioConocimiento =
+    perfilesComuna.reduce((acc, item) => acc + Number(item.knowledge), 0) /
+    perfilesComuna.length;
+
+  const promedioUso =
+    perfilesComuna.reduce((acc, item) => acc + Number(item.usage), 0) /
+    perfilesComuna.length;
+
+  const promedioEducacion =
+    perfilesComuna.reduce((acc, item) => acc + Number(item.education), 0) /
+    perfilesComuna.length;
+
+  const promedioPrevision =
+    perfilesComuna.reduce((acc, item) => acc + Number(item.foresight), 0) /
+    perfilesComuna.length;
+
+  const dimensiones = [
+    {
+      nombre: "Conocimiento",
+      valor: promedioConocimiento,
+    },
+    {
+      nombre: "Uso",
+      valor: promedioUso,
+    },
+    {
+      nombre: "Educación",
+      valor: promedioEducacion,
+    },
+    {
+      nombre: "Previsión",
+      valor: promedioPrevision,
+    },
+  ];
+  const comunaEquilibrada = perfilesComuna
+    .map((item) => {
+      const valores = [
+        Number(item.knowledge),
+        Number(item.usage),
+        Number(item.education),
+        Number(item.foresight),
+      ];
+
+      return {
+        name: item.name,
+        diferencia: Math.max(...valores) - Math.min(...valores),
+      };
+    })
+    .sort((a, b) => a.diferencia - b.diferencia)[0];
+  const mayorBrecha = [...datosBrecha]
+    .map((item) => ({
+      ...item,
+      diferencia: Math.abs(item.hombres - item.mujeres),
+    }))
+    .sort((a, b) => b.diferencia - a.diferencia)[0];
+  const dimensionDebil = [...dimensiones].sort((a, b) => a.valor - b.valor)[0];
+  const dimensionFuerte = [...dimensiones].sort((a, b) => b.valor - a.valor)[0];
+  const radarData = comunaSeleccionada
+    ? [
+        {
+          dimension: "Conocimiento",
+          valor: Number(comunaSeleccionada.knowledge),
+        },
+        {
+          dimension: "Uso",
+          valor: Number(comunaSeleccionada.usage),
+        },
+        {
+          dimension: "Educación",
+          valor: Number(comunaSeleccionada.education),
+        },
+        {
+          dimension: "Previsión",
+          valor: Number(comunaSeleccionada.foresight),
+        },
+      ]
+    : [];
   return (
     <>
       <Header />
@@ -127,7 +269,9 @@ function DashboardICA() {
                           style={{
                             width: `${item.ica}%`,
                           }}
-                        />
+                        >
+                          {item.ica}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -147,18 +291,121 @@ function DashboardICA() {
               </>
             )}
 
-            {activeTab === "perfil" && perfil && (
+            {activeTab === "perfil" && comunaSeleccionada && (
               <>
-                <h2>Perfil Multidimensional</h2>
+                <div className="perfil-header">
+                  <h2>Perfil Multidimensional</h2>
 
-                <div className="perfil-placeholder">
-                  <p>Conocimiento: {perfil.conocimiento}</p>
+                  <select
+                    className="perfil-select"
+                    value={comunaSeleccionada.id}
+                    onChange={(e) => {
+                      const comuna = perfilesComuna.find(
+                        (c) => c.id === Number(e.target.value),
+                      );
 
-                  <p>Uso: {perfil.uso}</p>
+                      setComunaSeleccionada(comuna);
+                    }}
+                  >
+                    {perfilesComuna.map((comuna) => (
+                      <option key={comuna.id} value={comuna.id}>
+                        {comuna.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  <p>Educación: {perfil.educacion}</p>
+                <div className="perfil-layout">
+                  <div className="perfil-radar">
+                    <ResponsiveContainer width="100%" height={420}>
+                      <RadarChart data={radarData}>
+                        <PolarGrid stroke="#1E3A5F" />
 
-                  <p>Previsión: {perfil.prevision}</p>
+                        <PolarAngleAxis
+                          dataKey="dimension"
+                          tick={{
+                            fill: "#9CC4FF",
+                            fontSize: 14,
+                          }}
+                        />
+
+                        <PolarRadiusAxis
+                          angle={90}
+                          domain={[0, 100]}
+                          tick={{
+                            fill: "#A0AEC0",
+                            fontSize: 12,
+                          }}
+                        />
+
+                        <Radar
+                          dataKey="valor"
+                          stroke="#22D3EE"
+                          fill="#22D3EE"
+                          fillOpacity={0.25}
+                          strokeWidth={2}
+                        />
+                      </RadarChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <div className="perfil-cards">
+                    <div className="perfil-card">
+                      <span>CONOCIMIENTO</span>
+                      <h3>{comunaSeleccionada.knowledge}</h3>
+
+                      <div className="mini-bar">
+                        <div
+                          className="mini-bar-fill"
+                          style={{
+                            width: `${comunaSeleccionada.knowledge}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="perfil-card">
+                      <span>USO</span>
+                      <h3>{comunaSeleccionada.usage}</h3>
+
+                      <div className="mini-bar">
+                        <div
+                          className="mini-bar-fill"
+                          style={{
+                            width: `${comunaSeleccionada.usage}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="perfil-card">
+                      <span>EDUCACIÓN</span>
+                      <h3>{comunaSeleccionada.education}</h3>
+
+                      <div className="mini-bar">
+                        <div
+                          className="mini-bar-fill"
+                          style={{
+                            width: `${comunaSeleccionada.education}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="perfil-card">
+                      <span>PREVISIÓN</span>
+                      <h3>{comunaSeleccionada.foresight}</h3>
+
+                      <div className="mini-bar">
+                        <div
+                          className="mini-bar-fill"
+                          style={{
+                            width: `${comunaSeleccionada.foresight}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </>
             )}
@@ -275,7 +522,7 @@ function DashboardICA() {
               <span className="insight-label cyan">⦿ COMUNA LÍDER</span>
 
               <p>
-                Adela Zamudio encabeza el ranking con 67.49 pts, 4.81 pts por
+                {lider?.name} encabeza el ranking con {lider?.ica} pts por
                 encima del promedio general.
               </p>
             </div>
@@ -286,8 +533,9 @@ function DashboardICA() {
               </span>
 
               <p>
-                Uso es la dimensión con mejor puntaje a nivel general, con un
-                promedio de 73.58 pts.
+                {dimensionFuerte?.nombre} es la dimensión con mejor puntaje a
+                nivel general, con un promedio de{" "}
+                {dimensionFuerte?.valor.toFixed(2)} pts.
               </p>
             </div>
 
@@ -297,8 +545,8 @@ function DashboardICA() {
               </span>
 
               <p>
-                Educación es la dimensión más débil con 53.68 pts — una brecha
-                de 19.91 pts respecto a la más fuerte.
+                {dimensionDebil.nombre} es la dimensión más débil con{" "}
+                {dimensionDebil.valor.toFixed(2)} pts.
               </p>
             </div>
 
@@ -306,8 +554,8 @@ function DashboardICA() {
               <span className="insight-label purple">⌬ BRECHA DE GÉNERO</span>
 
               <p>
-                Valle Hermoso muestra la mayor brecha por género: 6.93 pts a
-                favor de hombres.
+                {mayorBrecha?.name} muestra la mayor brecha por género:{" "}
+                {mayorBrecha?.diferencia.toFixed(2)} pts.
               </p>
             </div>
 
@@ -317,8 +565,8 @@ function DashboardICA() {
               </span>
 
               <p>
-                Itocta presenta el perfil más homogéneo entre las 4 dimensiones
-                del ICA.
+                {comunaEquilibrada?.name} presenta el perfil más homogéneo entre
+                las 4 dimensiones del ICA.
               </p>
             </div>
           </div>

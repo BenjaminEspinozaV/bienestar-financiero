@@ -1,630 +1,365 @@
-import {
-    useEffect,
-    useMemo,
-    useState
-} from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import {
-    useNavigate
-} from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-import CreateSupervisorForm
-    from "../../components/userComponents/CreateSupervisorForm";
+import CreateSupervisorForm from "../../components/userComponents/CreateSupervisorForm";
 
-import {
-    getUsers
-} from "../../services/userService";
+import { getUsers } from "../../services/userService";
 
-import {
-    getBranches
-} from "../../services/branchService";
+import { getBranches } from "../../services/branchService";
 
-import StatCard
-    from "../../components/userComponents/StatCard";
+import StatCard from "../../components/userComponents/StatCard";
 
-import AdminTable
-    from "../../components/userComponents/AdminTable";
+import AdminTable from "../../components/userComponents/AdminTable";
 
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
 import "./dashboard.css";
-
+import ImportarICA from "./ImportarICA";
 
 function UserDashboard() {
+  const navigate = useNavigate();
 
-    const navigate = useNavigate();
+  const [users, setUsers] = useState([]);
 
+  const [branches, setBranches] = useState([]);
 
-    const [users, setUsers] =
-        useState([]);
+  const [loading, setLoading] = useState(true);
 
-    const [branches, setBranches] =
-        useState([]);
+  const [error, setError] = useState("");
 
-    const [loading, setLoading] =
-        useState(true);
+  const [showCreateForm, setShowCreateForm] = useState(false);
 
-    const [error, setError] =
-        useState("");
+  const [refreshData, setRefreshData] = useState(0);
 
-    const [
-        showCreateForm,
-        setShowCreateForm
-    ] = useState(false);
+  const [activeTab, setActiveTab] = useState("admin");
 
-    const [
-        refreshData,
-        setRefreshData
-    ] = useState(0);
+  // =================================
+  // USUARIO LOGEADO
+  // =================================
 
+  const [currentUser] = useState(() => {
+    const storedUser = localStorage.getItem("user");
 
-    // =================================
-    // USUARIO LOGEADO
-    // =================================
+    if (!storedUser) {
+      return null;
+    }
 
-    const [currentUser] =
-        useState(() => {
+    try {
+      return JSON.parse(storedUser);
+    } catch (error) {
+      console.error("Error leyendo usuario:", error);
 
-            const storedUser =
-                localStorage.getItem("user");
+      return null;
+    }
+  });
 
+  // =================================
+  // ROL
+  // =================================
 
-            if (!storedUser) {
-                return null;
-            }
+  const role = String(currentUser?.role || "").toUpperCase();
 
+  const isAdmin = role === "ADMIN";
 
-            try {
+  const isSupervisor = role === "SUPERVISOR";
 
-                return JSON.parse(
-                    storedUser
-                );
+  // =================================
+  // CARGAR INFORMACIÓN ADMIN
+  // =================================
 
-            } catch (error) {
+  useEffect(() => {
+    async function loadAdminData() {
+      if (!isAdmin) {
+        setLoading(false);
 
-                console.error(
-                    "Error leyendo usuario:",
-                    error
-                );
+        return;
+      }
 
-                return null;
-            }
+      try {
+        setLoading(true);
 
-        });
+        setError("");
 
+        const [usersData, branchesData] = await Promise.all([
+          getUsers(),
 
-    // =================================
-    // ROL
-    // =================================
-
-    const role =
-        String(
-            currentUser?.role || ""
-        ).toUpperCase();
-
-
-    const isAdmin =
-        role === "ADMIN";
-
-
-    const isSupervisor =
-        role === "SUPERVISOR";
-
-
-    // =================================
-    // CARGAR INFORMACIÓN ADMIN
-    // =================================
-
-    useEffect(() => {
-
-        async function loadAdminData() {
-
-            if (!isAdmin) {
-
-                setLoading(false);
-
-                return;
-            }
-
-
-            try {
-
-                setLoading(true);
-
-                setError("");
-
-
-                const [
-                    usersData,
-                    branchesData
-                ] = await Promise.all([
-
-                    getUsers(),
-
-                    getBranches()
-
-                ]);
-
-
-                setUsers(
-                    usersData
-                );
-
-
-                setBranches(
-                    branchesData
-                );
-
-
-            } catch (error) {
-
-                console.error(error);
-
-                setError(
-                    "No se pudieron cargar los datos del administrador."
-                );
-
-
-            } finally {
-
-                setLoading(false);
-
-            }
-
-        }
-
-
-        loadAdminData();
-
-    }, [
-        isAdmin,
-        refreshData
-    ]);
-
-
-    // =================================
-    // SUPERVISORES
-    // =================================
-
-    const supervisors =
-        useMemo(() => {
-
-            return users.filter(
-                user =>
-                    String(user.role)
-                        .toUpperCase() ===
-                    "SUPERVISOR"
-            );
-
-        }, [users]);
-
-
-    // =================================
-    // SEDES DE CADA SUPERVISOR
-    // =================================
-
-    const supervisorsWithBranches =
-        useMemo(() => {
-
-            return supervisors.map(
-                supervisor => {
-
-                    const assignedBranches =
-                        branches.filter(
-                            branch =>
-                                Number(
-                                    branch.managedBy
-                                ) ===
-                                Number(
-                                    supervisor.id
-                                )
-                        );
-
-
-                    return {
-                        ...supervisor,
-
-                        branches:
-                            assignedBranches
-                    };
-
-                }
-            );
-
-        }, [
-            supervisors,
-            branches
+          getBranches(),
         ]);
 
+        setUsers(usersData);
 
-    // =================================
-    // ESTADÍSTICAS
-    // =================================
+        setBranches(branchesData);
+      } catch (error) {
+        console.error(error);
 
-    const total =
-        supervisors.length;
+        setError("No se pudieron cargar los datos del administrador.");
+      } finally {
+        setLoading(false);
+      }
+    }
 
+    loadAdminData();
+  }, [isAdmin, refreshData]);
 
-    const active =
-        supervisors.filter(
-            user =>
-                Boolean(user.status)
-        ).length;
+  // =================================
+  // SUPERVISORES
+  // =================================
 
+  const supervisors = useMemo(() => {
+    return users.filter(
+      (user) => String(user.role).toUpperCase() === "SUPERVISOR",
+    );
+  }, [users]);
 
-    const inactive =
-        total - active;
+  // =================================
+  // SEDES DE CADA SUPERVISOR
+  // =================================
 
+  const supervisorsWithBranches = useMemo(() => {
+    return supervisors.map((supervisor) => {
+      const assignedBranches = branches.filter(
+        (branch) => Number(branch.managedBy) === Number(supervisor.id),
+      );
 
-    const coveredBranches =
-        branches.filter(
-            branch =>
-                branch.managedBy !== null &&
-                branch.managedBy !== undefined
-        ).length;
+      return {
+        ...supervisor,
 
+        branches: assignedBranches,
+      };
+    });
+  }, [supervisors, branches]);
 
-    // =================================
-    // CREAR SUPERVISOR
-    // =================================
+  // =================================
+  // ESTADÍSTICAS
+  // =================================
 
-    const handleSupervisorCreated =
-        () => {
+  const total = supervisors.length;
 
-            setShowCreateForm(false);
+  const active = supervisors.filter((user) => Boolean(user.status)).length;
 
-            setRefreshData(
-                previous =>
-                    previous + 1
-            );
+  const inactive = total - active;
 
-        };
+  const coveredBranches = branches.filter(
+    (branch) => branch.managedBy !== null && branch.managedBy !== undefined,
+  ).length;
 
+  // =================================
+  // CREAR SUPERVISOR
+  // =================================
 
-    // =================================
-    // CAMBIO DE ESTADO
-    // =================================
+  const handleSupervisorCreated = () => {
+    setShowCreateForm(false);
 
-    const handleStatusChange =
-        () => {
+    setRefreshData((previous) => previous + 1);
+  };
 
-            setRefreshData(
-                previous =>
-                    previous + 1
-            );
+  // =================================
+  // CAMBIO DE ESTADO
+  // =================================
 
-        };
+  const handleStatusChange = () => {
+    setRefreshData((previous) => previous + 1);
+  };
 
+  // =================================
+  // CERRAR SESIÓN
+  // =================================
 
-    // =================================
-    // CERRAR SESIÓN
-    // =================================
+  const handleLogout = () => {
+    localStorage.removeItem("token");
 
-    const handleLogout =
-        () => {
+    localStorage.removeItem("user");
 
-            localStorage.removeItem(
-                "token"
-            );
+    navigate("/login", {
+      replace: true,
+    });
+  };
 
-            localStorage.removeItem(
-                "user"
-            );
+  return (
+    <>
+      <Header />
 
-            navigate(
-                "/login",
-                {
-                    replace: true
-                }
-            );
-
-        };
-
-
-    return (
-        <>
-            <Header />
-
-
-            <main className="dashboard-page">
-
-                <div className="dashboard-container">
-
-
-                    {/* =========================
+      <main className="dashboard-page">
+        <div className="dashboard-container">
+          {/* =========================
                         CARGANDO
                     ========================= */}
 
-                    {loading &&
-                        isAdmin && (
+          {loading && isAdmin && (
+            <p className="dashboard-loading">Cargando información...</p>
+          )}
 
-                            <p className="dashboard-loading">
-                                Cargando información...
-                            </p>
-
-                        )}
-
-
-                    {/* =========================
+          {/* =========================
                         ERROR
                     ========================= */}
 
-                    {!loading &&
-                        error &&
-                        isAdmin && (
+          {!loading && error && isAdmin && (
+            <div className="dashboard-error">{error}</div>
+          )}
 
-                            <div className="dashboard-error">
-                                {error}
-                            </div>
-
-                        )}
-
-
-                    {/* =========================
+          {/* =========================
                         CONTENIDO
                     ========================= */}
 
-                    {(!isAdmin || !loading) &&
-                        !error && (
-
-                            <>
-
-
-                                {/* =========================
+          {(!isAdmin || !loading) && !error && (
+            <>
+              {/* =========================
                                     CABECERA
                                 ========================= */}
 
-                                <section className="dashboard-header">
+              <section className="dashboard-header">
+                <div>
+                  <span className="dashboard-eyebrow">
+                    {isAdmin ? "PANEL ADMINISTRADOR" : "PANEL SUPERVISOR"}
+                  </span>
 
-                                    <div>
+                  <h1>
+                    {isAdmin ? "Panel del Admin" : "Panel del Supervisor"}
+                  </h1>
 
-                                        <span className="dashboard-eyebrow">
+                  <p>
+                    {isAdmin
+                      ? "Gestiona los supervisores y las sedes del sistema."
+                      : "Consulta y gestiona los módulos disponibles para tu rol."}
+                  </p>
+                </div>
 
-                                            {isAdmin
-                                                ? "PANEL ADMINISTRADOR"
-                                                : "PANEL SUPERVISOR"}
+                <button className="open-data-button" type="button">
+                  Ver módulo Datos Abiertos ↗
+                </button>
+              </section>
 
-                                        </span>
-
-
-                                        <h1>
-
-                                            {isAdmin
-                                                ? "Panel del Admin"
-                                                : "Panel del Supervisor"}
-
-                                        </h1>
-
-
-                                        <p>
-
-                                            {isAdmin
-                                                ? "Gestiona los supervisores y las sedes del sistema."
-                                                : "Consulta y gestiona los módulos disponibles para tu rol."}
-
-                                        </p>
-
-                                    </div>
-
-
-                                    <button
-                                        className="open-data-button"
-                                        type="button"
-                                    >
-                                        Ver módulo Datos Abiertos ↗
-                                    </button>
-
-                                </section>
-
-
-                                {/* =========================
+              {/* =========================
                                     TABS
                                 ========================= */}
 
-                                <div className="dashboard-tabs">
+              <div className="dashboard-tabs">
+                {isAdmin && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "admin" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("admin")}
+                  >
+                    ♙ Supervisores de sede
+                  </button>
+                )}
 
-                                    {isAdmin && (
+                <button
+                  className={`dashboard-tab ${isSupervisor ? "active" : ""}`}
+                  type="button"
+                >
+                  □ Eventos
+                </button>
 
-                                        <button
-                                            className="dashboard-tab active"
-                                            type="button"
-                                        >
-                                            ♙ Supervisores de sede
-                                        </button>
+                <button
+                  className={`dashboard-tab ${
+                    activeTab === "ica" ? "active" : ""
+                  }`}
+                  type="button"
+                  onClick={() => setActiveTab("ica")}
+                >
+                  ▤ Cargar datos ICA
+                </button>
 
-                                    )}
+                {isAdmin && (
+                  <button className="dashboard-tab" type="button">
+                    ║ Cargar datos Sector Privado
+                  </button>
+                )}
+              </div>
 
-
-                                    <button
-                                        className={
-                                            `dashboard-tab ${
-                                                isSupervisor
-                                                    ? "active"
-                                                    : ""
-                                            }`
-                                        }
-                                        type="button"
-                                    >
-                                        □ Eventos
-                                    </button>
-
-
-                                    <button
-                                        className="dashboard-tab"
-                                        type="button"
-                                    >
-                                        ▤ Cargar datos ICA
-                                    </button>
-
-
-                                    {isAdmin && (
-
-                                        <button
-                                            className="dashboard-tab"
-                                            type="button"
-                                        >
-                                            ║ Cargar datos Sector Privado
-                                        </button>
-
-                                    )}
-
-                                </div>
-
-
-                                {/* =========================
+              {/* =========================
                                     ADMIN
                                 ========================= */}
 
-                                {isAdmin && (
+              {isAdmin && activeTab === "admin" && (
+                <>
+                  <section className="stats-grid">
+                    <StatCard title="TOTAL SUPERVISORES" value={total} />
 
-                                    <>
+                    <StatCard title="ACTIVOS" value={active} variant="green" />
 
+                    <StatCard
+                      title="INACTIVOS"
+                      value={inactive}
+                      variant="yellow"
+                    />
 
-                                        <section className="stats-grid">
+                    <StatCard
+                      title="SEDES CUBIERTAS"
+                      value={coveredBranches}
+                      variant="cyan"
+                    />
+                  </section>
 
-                                            <StatCard
-                                                title="TOTAL SUPERVISORES"
-                                                value={total}
-                                            />
+                  <div className="admin-actions">
+                    <button
+                      className="new-admin-button"
+                      type="button"
+                      onClick={() => setShowCreateForm(true)}
+                    >
+                      + Nuevo supervisor
+                    </button>
+                  </div>
 
+                  {showCreateForm && (
+                    <CreateSupervisorForm
+                      onCancel={() => setShowCreateForm(false)}
+                      onSuccess={handleSupervisorCreated}
+                    />
+                  )}
 
-                                            <StatCard
-                                                title="ACTIVOS"
-                                                value={active}
-                                                variant="green"
-                                            />
-
-
-                                            <StatCard
-                                                title="INACTIVOS"
-                                                value={inactive}
-                                                variant="yellow"
-                                            />
-
-
-                                            <StatCard
-                                                title="SEDES CUBIERTAS"
-                                                value={coveredBranches}
-                                                variant="cyan"
-                                            />
-
-                                        </section>
-
-
-                                        <div className="admin-actions">
-
-                                            <button
-                                                className="new-admin-button"
-                                                type="button"
-                                                onClick={() =>
-                                                    setShowCreateForm(
-                                                        true
-                                                    )
-                                                }
-                                            >
-                                                + Nuevo supervisor
-                                            </button>
-
-                                        </div>
-
-
-                                        {showCreateForm && (
-
-                                            <CreateSupervisorForm
-
-                                                onCancel={() =>
-                                                    setShowCreateForm(
-                                                        false
-                                                    )
-                                                }
-
-                                                onSuccess={
-                                                    handleSupervisorCreated
-                                                }
-
-                                            />
-
-                                        )}
-
-
-                                        <AdminTable
-                                            supervisors={
-                                                supervisorsWithBranches
-                                            }
-                                            onStatusChange={
-                                                handleStatusChange
-                                            }
-                                        />
-
-                                    </>
-
-                                )}
-
-
-                                {/* =========================
+                  <AdminTable
+                    supervisors={supervisorsWithBranches}
+                    onStatusChange={handleStatusChange}
+                  />
+                </>
+              )}
+              {isAdmin && activeTab === "ica" && <ImportarICA />}
+              {/* =========================
                                     SUPERVISOR
                                 ========================= */}
 
-                                {isSupervisor && (
+              {isSupervisor && (
+                <section className="supervisor-welcome">
+                  <div className="supervisor-welcome-card">
+                    <span className="dashboard-eyebrow">ACCESO SUPERVISOR</span>
 
-                                    <section className="supervisor-welcome">
+                    <h2>Bienvenido, {currentUser?.names}</h2>
 
-                                        <div className="supervisor-welcome-card">
+                    <p>
+                      Desde este panel puedes acceder a los módulos disponibles
+                      para tu rol.
+                    </p>
+                  </div>
+                </section>
+              )}
 
-                                            <span className="dashboard-eyebrow">
-                                                ACCESO SUPERVISOR
-                                            </span>
-
-
-                                            <h2>
-                                                Bienvenido,{" "}
-                                                {currentUser?.names}
-                                            </h2>
-
-
-                                            <p>
-                                                Desde este panel puedes
-                                                acceder a los módulos
-                                                disponibles para tu rol.
-                                            </p>
-
-                                        </div>
-
-                                    </section>
-
-                                )}
-
-
-                                {/* =========================
+              {/* =========================
                                     CERRAR SESIÓN
                                 ========================= */}
 
-                                <div className="dashboard-logout">
+              <div className="dashboard-logout">
+                <button
+                  type="button"
+                  className="dashboard-logout-button"
+                  onClick={handleLogout}
+                >
+                  Cerrar sesión
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
 
-                                    <button
-                                        type="button"
-                                        className="dashboard-logout-button"
-                                        onClick={handleLogout}
-                                    >
-                                        Cerrar sesión
-                                    </button>
-
-                                </div>
-
-                            </>
-
-                        )}
-
-                </div>
-
-            </main>
-
-
-            <Footer />
-        </>
-    );
+      <Footer />
+    </>
+  );
 }
-
 
 export default UserDashboard;

@@ -6,7 +6,7 @@ const branchRoutes = require("../routes/branchRoutes");
 const communeRoutes = require("../routes/communeRoutes");
 const authRoutes = require("../routes/authRoutes");
 
-const icaRoutes = require("./routes/ica.routes");
+const icaRoutes = require("../routes/icaRoutes");
 
 const app = express();
 
@@ -19,7 +19,7 @@ app.use("/pulsoApi/branches", branchRoutes);
 app.use("/pulsoApi/communes", communeRoutes);
 app.use("/pulsoApi/auth", authRoutes);
 
-app.use("/api/ica", icaRoutes);
+app.use("/pulsoApi/ica", icaRoutes);
 
 app.get("/", (req, res) => {
     res.json({
