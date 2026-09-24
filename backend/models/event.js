@@ -149,10 +149,34 @@ const deleteEvent = async (id) => {
     return result.affectedRows;
 };
 
+
+const createFile = async (data) => {
+
+    const [result] = await db.query(
+        `
+        INSERT INTO file
+        (
+            URL,
+            name,
+            type
+        )
+        VALUES (?, ?, ?)
+        `,
+        [
+            data.URL,
+            data.name,
+            data.type
+        ]
+    );
+
+    return result.insertId;
+};
+
 module.exports = {
     getAllEvents,
     getEventById,
     createEvent,
     updateEvent,
-    deleteEvent
+    deleteEvent,
+    createFile
 };

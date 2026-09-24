@@ -18,7 +18,8 @@ const {
     requireRole
 } = require("../middleware/authMiddleware");
 
-
+const uploadImage =
+    require("../config/multerImage");
 
 router.get(
     "/",
@@ -42,6 +43,7 @@ router.post(
     "/",
     authenticateToken,
     requireRole("ADMIN", "SUPERVISOR"),
+    uploadImage.single("image"),
     createEvent
 );
 

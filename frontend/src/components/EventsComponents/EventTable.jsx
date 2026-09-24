@@ -1,4 +1,5 @@
 import React from "react";
+import API_URL from "../../services/api";
 
 function EventTable({
     events,
@@ -28,6 +29,13 @@ function EventTable({
                         className="event-list-item"
                         key={event.id}
                     >
+                        {event.fileURL && (
+                            <img
+                                src={`${API_URL.replace("/pulsoApi", "")}/${event.fileURL.replace(/\\/g, "/")}`}
+                                alt={event.title}
+                                className="event-image"
+                            />
+                        )}
 
                         <div className="event-info">
 

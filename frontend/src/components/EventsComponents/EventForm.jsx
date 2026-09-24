@@ -24,6 +24,7 @@ function EventForm({
     });
 
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [imageFile, setImageFile] = useState(null);
 
 
     useEffect(() => {
@@ -106,17 +107,22 @@ function EventForm({
 
             setIsSubmitting(true);
 
+            const eventData = {
+                ...formData,
+                imageFile
+            };
+
             if (editingEvent) {
 
                 await onEventUpdated(
                     editingEvent.id,
-                    formData
+                    eventData
                 );
 
             } else {
 
                 await onEventCreated(
-                    formData
+                    eventData
                 );
 
             }
@@ -296,19 +302,29 @@ function EventForm({
 
                     </div>
 
-
                     <div className="form-group">
-
-                        <label>
-                            IMAGEN (OPCIONAL)
-                        </label>
+                        <label>IMAGEN (OPCIONAL)</label>
 
                         <div className="image-upload-dropzone">
-                            <span>
-                                Click para subir imagen
-                            </span>
-                        </div>
 
+                            <input
+                                type="file"
+                                name="image"
+                                accept=".jpg,.jpeg,.png,.webp"
+                                onChange={(event) =>
+                                    setImageFile(
+                                        event.target.files[0] || null
+                                    )
+                                }
+                            />
+
+                            {imageFile && (
+                                <span>
+                                    {imageFile.name}
+                                </span>
+                            )}
+
+                        </div>
                     </div>
 
                 </div>

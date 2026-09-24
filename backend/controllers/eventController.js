@@ -62,6 +62,18 @@ const createEvent = async (req, res) => {
             });
         }
 
+        let fileId = null;
+
+        if (req.file) {
+
+            fileId = await Event.createFile({
+                URL: req.file.path,
+                name: req.file.originalname,
+                type: "IMAGE"
+            });
+
+        }
+
         const eventId = await Event.createEvent({
             title,
             date,
@@ -70,7 +82,7 @@ const createEvent = async (req, res) => {
             URL,
             description,
             createdBy,
-            file_id
+            file_id: fileId
         });
 
         const newEvent = await Event.getEventById(eventId);
@@ -95,8 +107,7 @@ const updateEvent = async (req, res) => {
             modality,
             location,
             URL,
-            description,
-            file_id
+            description
         } = req.body;
 
         if (!title || !date || !modality || !location) {
