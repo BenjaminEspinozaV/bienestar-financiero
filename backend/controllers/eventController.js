@@ -131,6 +131,8 @@ const updateEvent = async (req, res) => {
         const currentEvent =
             await Event.getEventById(id);
 
+        
+
         if (!currentEvent) {
 
             return res.status(404).json({
@@ -139,6 +141,8 @@ const updateEvent = async (req, res) => {
             });
 
         }
+
+        const oldFileId = currentEvent.file_id;
 
         let fileId =
             currentEvent.file_id;
@@ -188,6 +192,13 @@ const updateEvent = async (req, res) => {
         const updatedEvent =
             await Event.getEventById(id);
 
+        if (
+            oldFileId &&
+            (req.file || removeImage === "true")
+        ) {
+            await Event.deleteFileIfUnused(oldFileId);
+        }
+
         res.json(updatedEvent);
 
     } catch (error) {
@@ -208,9 +219,23 @@ const updateEvent = async (req, res) => {
 
 const deleteEvent = async (req, res) => {
     try {
+
         const { id } = req.params;
 
-        const affectedRows = await Event.deleteEvent(id);
+        const currentEvent =
+            await Event.getEventById(id);
+
+        if (!currentEvent) {
+            return res.status(404).json({
+                message: "Evento no encontrado"
+            });
+        }
+
+        const fileId =
+            currentEvent.file_id;
+
+        const affectedRows =
+            await Event.deleteEvent(id);
 
         if (!affectedRows) {
             return res.status(404).json({
@@ -218,11 +243,20 @@ const deleteEvent = async (req, res) => {
             });
         }
 
+        if (fileId) {
+            await Event.deleteFileIfUnused(fileId);
+        }
+
         res.json({
             message: "Evento eliminado correctamente"
         });
+
     } catch (error) {
-        console.error("Error al eliminar evento:", error);
+
+        console.error(
+            "Error al eliminar evento:",
+            error
+        );
 
         res.status(500).json({
             message: "No se pudo eliminar el evento"
