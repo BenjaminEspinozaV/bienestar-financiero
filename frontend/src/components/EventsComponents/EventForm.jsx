@@ -105,12 +105,56 @@ function EventForm({
 
         if (isSubmitting) return;
 
+        const title = formData.title.trim();
+        const location = formData.location.trim();
+        const URL = formData.URL.trim();
+        const description = formData.description.trim();
+
+        if (!title) {
+            alert("El título es obligatorio.");
+            return;
+        }
+
+        if (title.length > 200) {
+            alert("El título no puede superar los 200 caracteres.");
+            return;
+        }
+
+        if (!formData.date) {
+            alert("La fecha es obligatoria.");
+            return;
+        }
+
+        if (!location) {
+            alert("El lugar es obligatorio.");
+            return;
+        }
+
+        if (location.length > 45) {
+            alert("El lugar no puede superar los 45 caracteres.");
+            return;
+        }
+
+        if (URL.length > 2000) {
+            alert("La URL no puede superar los 2000 caracteres.");
+            return;
+        }
+
+        if (!description) {
+            alert("La descripción es obligatoria.");
+            return;
+        }
+
         try {
 
             setIsSubmitting(true);
 
             const eventData = {
                 ...formData,
+                title,
+                location,
+                URL,
+                description,
                 imageFile,
                 removeImage
             };
@@ -221,6 +265,7 @@ function EventForm({
                             value={formData.title}
                             onChange={handleChange}
                             placeholder="Título del evento"
+                            maxLength={200}
                             required
                         />
 
@@ -291,6 +336,7 @@ function EventForm({
                             value={formData.location}
                             onChange={handleChange}
                             placeholder="Lugar o plataforma"
+                            maxLength={45}
                             required
                         />
 
@@ -308,6 +354,7 @@ function EventForm({
                             name="URL"
                             value={formData.URL}
                             onChange={handleChange}
+                            maxLength={2000}
                             placeholder="https://..."
                         />
 
@@ -404,6 +451,7 @@ function EventForm({
                         onChange={handleChange}
                         placeholder="Descripción del evento"
                         rows="4"
+                        required
                     />
 
                 </div>
