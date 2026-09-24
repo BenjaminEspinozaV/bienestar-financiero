@@ -26,7 +26,13 @@ function EventTable({
     const eventsPerPage = 7;
 
     const isEventPast = (date) => {
-        return new Date(date).getTime() < new Date().getTime();
+        const eventDate = new Date(date);
+        const today = new Date();
+
+        eventDate.setHours(0, 0, 0, 0);
+        today.setHours(0, 0, 0, 0);
+
+        return eventDate < today;
     };
 
     useEffect(() => {
@@ -49,12 +55,20 @@ function EventTable({
             return matchesSearch && matchesModality;
         })
         .sort((a, b) => {
-            const now = new Date().getTime();
-            const dateA = new Date(a.date).getTime();
-            const dateB = new Date(b.date).getTime();
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
 
-            const aIsPast = dateA < now;
-            const bIsPast = dateB < now;
+            const dateAObj = new Date(a.date);
+            const dateBObj = new Date(b.date);
+
+            dateAObj.setHours(0, 0, 0, 0);
+            dateBObj.setHours(0, 0, 0, 0);
+
+            const dateA = dateAObj.getTime();
+            const dateB = dateBObj.getTime();
+
+            const aIsPast = dateA < today.getTime();
+            const bIsPast = dateB < today.getTime();
 
             if (aIsPast !== bIsPast) {
                 return aIsPast ? 1 : -1;
@@ -158,12 +172,16 @@ function EventTable({
                         className="event-list-item"
                         key={event.id}
                     >
-                        {event.fileURL && (
-                            <img
-                                src={`${API_URL.replace("/pulsoApi", "")}/${event.fileURL.replace(/\\/g, "/")}`}
-                                alt={event.title}
-                                className="event-image"
+                        {event.fileURL ? (
+                            <img 
+                                src={`${API_URL.replace("/pulsoApi", "")}/${event.fileURL.replace(/\\/g, "/")}`} 
+                                alt={event.title} 
+                                className="event-image" 
                             />
+                        ) : (
+                            <div className="event-image event-image-placeholder">
+                                <span>PULSO</span>
+                            </div>
                         )}
 
                         <div className="event-info">

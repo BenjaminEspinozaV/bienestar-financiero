@@ -28,10 +28,13 @@ function EventForm({
     const [imageFile, setImageFile] = useState(null);
     const [imagePreview, setImagePreview] = useState(null);
     const [removeImage, setRemoveImage] = useState(false);
+    const [successMessage, setSuccessMessage] = useState("");
 
     const imageInputRef = useRef(null);
 
     useEffect(() => {
+
+        
 
         if (editingEvent) {
 
@@ -105,6 +108,8 @@ function EventForm({
 
         if (isSubmitting) return;
 
+        setSuccessMessage("");
+
         const title = formData.title.trim();
         const location = formData.location.trim();
         const URL = formData.URL.trim();
@@ -166,11 +171,15 @@ function EventForm({
                     eventData
                 );
 
+                setSuccessMessage("Evento modificado correctamente.");
+
             } else {
 
                 await onEventCreated(
                     eventData
                 );
+
+                setSuccessMessage("Evento creado correctamente.");
 
             }
 
@@ -223,6 +232,7 @@ function EventForm({
     return (
 
         <div className="admin-form-card">
+
 
             <div className="admin-header">
 
@@ -286,6 +296,7 @@ function EventForm({
                             name="date"
                             value={formData.date}
                             onChange={handleChange}
+                            min={new Date().toISOString().split("T")[0]}
                             required
                         />
 
@@ -485,6 +496,12 @@ function EventForm({
                     )}
 
                 </div>
+
+                {successMessage && (
+                    <div className="form-success-message">
+                        ✓ {successMessage}
+                    </div>
+                )}
 
             </form>
 

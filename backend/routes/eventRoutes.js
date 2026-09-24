@@ -23,8 +23,6 @@ const uploadImage =
 
 router.get(
     "/",
-    authenticateToken,
-    requireRole("ADMIN", "SUPERVISOR"),
     getEvents
 );
 

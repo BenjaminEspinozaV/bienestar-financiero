@@ -2,36 +2,14 @@ import API_URL from "./api";
 
 
 export async function getEvents() {
-
-    const token =
-        localStorage.getItem("token");
-
-
-    const response =
-        await fetch(
-            `${API_URL}/events`,
-            {
-                headers: {
-                    Authorization:
-                        `Bearer ${token}`
-                }
-            }
-        );
-
+    const response = await fetch(`${API_URL}/events`);
 
     if (!response.ok) {
-
-        const result =
-            await response.json()
-                .catch(() => ({}));
-
+        const result = await response.json().catch(() => ({}));
         throw new Error(
-            result.message ||
-            "Error al obtener eventos"
+            result.message || "Error al obtener eventos"
         );
-
     }
-
 
     return await response.json();
 }

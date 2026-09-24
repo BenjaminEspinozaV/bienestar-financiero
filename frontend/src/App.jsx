@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Home from "./pages/Home/Home";
 import Methodology from "./pages/Methodology/Methodology";
+import Events from "./pages/Events/Events";
 import About from "./pages/About/AboutPulso";
 import Login from "./pages/Login/Login";
 import UserDashboard from "./pages/User/UserDashboard";
@@ -23,6 +24,8 @@ function App() {
         <Route path="/login" element={<Login />} />
 
         <Route path="/methodology" element={<Methodology />} />
+
+        <Route path="/events" element={<Events />} />
 
         <Route path="/about" element={<About />} />
 
