@@ -115,14 +115,61 @@ export async function createEvent(data) {
 }
 
 
-export async function updateEvent(
-    id,
-    data
-) {
+export async function updateEvent(id, data) {
 
     const token =
         localStorage.getItem("token");
 
+    const formData =
+        new FormData();
+
+    formData.append(
+        "title",
+        data.title
+    );
+
+    formData.append(
+        "date",
+        data.date
+    );
+
+    formData.append(
+        "modality",
+        data.modality
+    );
+
+    formData.append(
+        "location",
+        data.location
+    );
+
+    formData.append(
+        "URL",
+        data.URL || ""
+    );
+
+    formData.append(
+        "description",
+        data.description || ""
+    );
+
+    if (data.imageFile) {
+
+        formData.append(
+            "image",
+            data.imageFile
+        );
+
+    }
+
+    if (data.removeImage) {
+
+        formData.append(
+            "removeImage",
+            "true"
+        );
+
+    }
 
     const response =
         await fetch(
@@ -131,44 +178,16 @@ export async function updateEvent(
                 method: "PUT",
 
                 headers: {
-                    "Content-Type":
-                        "application/json",
-
                     Authorization:
                         `Bearer ${token}`
                 },
 
-                body: JSON.stringify({
-
-                    title:
-                        data.title,
-
-                    date:
-                        data.date,
-
-                    modality:
-                        data.modality,
-
-                    location:
-                        data.location,
-
-                    URL:
-                        data.URL,
-
-                    description:
-                        data.description,
-
-                    file_id:
-                        data.file_id || null
-
-                })
+                body: formData
             }
         );
 
-
     const result =
         await response.json();
-
 
     if (!response.ok) {
 
@@ -178,7 +197,6 @@ export async function updateEvent(
         );
 
     }
-
 
     return result;
 }

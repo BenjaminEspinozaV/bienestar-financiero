@@ -52,6 +52,7 @@ router.put(
     "/:id",
     authenticateToken,
     requireRole("ADMIN", "SUPERVISOR"),
+    uploadImage.single("image"),
     updateEvent
 );
 
