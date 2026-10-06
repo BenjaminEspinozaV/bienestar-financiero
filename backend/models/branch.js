@@ -1,6 +1,15 @@
 const db = require("../config/db");
 
 
+/*
+ * =========================================
+ * OBTENER TODAS LAS SEDES
+ *
+ * La asignación del supervisor se obtiene
+ * desde users.branchId.
+ * =========================================
+ */
+
 async function getAllBranches() {
 
     const [rows] = await db.query(`
@@ -11,7 +20,6 @@ async function getAllBranches() {
             b.status,
             b.creationDate,
             b.updatedDate,
-            b.managedBy,
 
             u.id AS supervisorId,
             u.names AS supervisorNames,
@@ -21,7 +29,8 @@ async function getAllBranches() {
         FROM branch b
 
         LEFT JOIN users u
-            ON b.managedBy = u.id
+            ON u.branchId = b.id
+           AND u.role = 'SUPERVISOR'
 
         ORDER BY b.id DESC
     `);
@@ -29,6 +38,12 @@ async function getAllBranches() {
     return rows;
 }
 
+
+/*
+ * =========================================
+ * OBTENER SEDE
+ * =========================================
+ */
 
 async function getBranchById(id) {
 
@@ -40,7 +55,6 @@ async function getBranchById(id) {
             b.status,
             b.creationDate,
             b.updatedDate,
-            b.managedBy,
 
             u.id AS supervisorId,
             u.names AS supervisorNames,
@@ -50,20 +64,30 @@ async function getBranchById(id) {
         FROM branch b
 
         LEFT JOIN users u
-            ON b.managedBy = u.id
+            ON u.branchId = b.id
+           AND u.role = 'SUPERVISOR'
 
         WHERE b.id = ?
+
+        LIMIT 1
     `, [id]);
 
     return rows[0];
 }
 
 
+/*
+ * =========================================
+ * CREAR SEDE
+ *
+ * managedBy ya no se utiliza.
+ * =========================================
+ */
+
 async function createBranch(
     name,
     campus,
-    status,
-    managedBy = null
+    status
 ) {
 
     const [result] = await db.query(`
@@ -73,24 +97,28 @@ async function createBranch(
             status,
             managedBy
         )
-        VALUES (?, ?, ?, ?)
+        VALUES (?, ?, ?, NULL)
     `, [
         name,
         campus,
-        status,
-        managedBy
+        status
     ]);
 
     return result.insertId;
 }
 
 
+/*
+ * =========================================
+ * ACTUALIZAR SEDE
+ * =========================================
+ */
+
 async function updateBranch(
     id,
     name,
     campus,
-    status,
-    managedBy = null
+    status
 ) {
 
     const [result] = await db.query(`
@@ -99,14 +127,12 @@ async function updateBranch(
             name = ?,
             campus = ?,
             status = ?,
-            managedBy = ?,
             updatedDate = CURRENT_TIMESTAMP
         WHERE id = ?
     `, [
         name,
         campus,
         status,
-        managedBy,
         id
     ]);
 
@@ -115,47 +141,10 @@ async function updateBranch(
 
 
 /*
-    Asignar un supervisor a una sede
-*/
-
-async function assignSupervisor(
-    branchId,
-    supervisorId
-) {
-
-    const [result] = await db.query(`
-        UPDATE branch
-        SET
-            managedBy = ?,
-            updatedDate = CURRENT_TIMESTAMP
-        WHERE id = ?
-    `, [
-        supervisorId,
-        branchId
-    ]);
-
-    return result.affectedRows;
-}
-
-
-/*
-    Quitar supervisor de una sede
-    y dejar managedBy = NULL
-*/
-
-async function removeSupervisor(branchId) {
-
-    const [result] = await db.query(`
-        UPDATE branch
-        SET
-            managedBy = NULL,
-            updatedDate = CURRENT_TIMESTAMP
-        WHERE id = ?
-    `, [branchId]);
-
-    return result.affectedRows;
-}
-
+ * =========================================
+ * ELIMINAR
+ * =========================================
+ */
 
 async function deleteBranch(id) {
 
@@ -173,7 +162,5 @@ module.exports = {
     getBranchById,
     createBranch,
     updateBranch,
-    assignSupervisor,
-    removeSupervisor,
     deleteBranch
 };

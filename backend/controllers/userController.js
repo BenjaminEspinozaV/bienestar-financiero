@@ -1,11 +1,22 @@
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 
-const userModel = require("../models/user");
-const transporter = require("../config/mailer");
+const userModel =
+    require("../models/user");
+
+const branchModel =
+    require("../models/branch");
+
+const transporter =
+    require("../config/mailer");
 
 
- 
+/*
+ * =========================================
+ * GENERAR PASSWORD
+ * =========================================
+ */
+
 function generatePassword(length = 14) {
 
     const upper =
@@ -21,49 +32,42 @@ function generatePassword(length = 14) {
         "!@#$%&*";
 
     const all =
-        upper + lower + numbers + symbols;
-
+        upper +
+        lower +
+        numbers +
+        symbols;
 
     let password = "";
 
 
-  
-    password +=
-        upper[
-            crypto.randomInt(
-                0,
-                upper.length
-            )
-        ];
+    password += upper[
+        crypto.randomInt(
+            0,
+            upper.length
+        )
+    ];
 
-    password +=
-        lower[
-            crypto.randomInt(
-                0,
-                lower.length
-            )
-        ];
+    password += lower[
+        crypto.randomInt(
+            0,
+            lower.length
+        )
+    ];
 
-    password +=
-        numbers[
-            crypto.randomInt(
-                0,
-                numbers.length
-            )
-        ];
+    password += numbers[
+        crypto.randomInt(
+            0,
+            numbers.length
+        )
+    ];
 
-    password +=
-        symbols[
-            crypto.randomInt(
-                0,
-                symbols.length
-            )
-        ];
+    password += symbols[
+        crypto.randomInt(
+            0,
+            symbols.length
+        )
+    ];
 
-
-    /*
-        Completar el resto
-    */
 
     for (
         let i = password.length;
@@ -71,21 +75,14 @@ function generatePassword(length = 14) {
         i++
     ) {
 
-        password +=
-            all[
-                crypto.randomInt(
-                    0,
-                    all.length
-                )
-            ];
-
+        password += all[
+            crypto.randomInt(
+                0,
+                all.length
+            )
+        ];
     }
 
-
-    /*
-        Mezclar los caracteres usando
-        Fisher-Yates.
-    */
 
     const characters =
         password.split("");
@@ -103,7 +100,6 @@ function generatePassword(length = 14) {
                 i + 1
             );
 
-
         [
             characters[i],
             characters[j]
@@ -111,7 +107,6 @@ function generatePassword(length = 14) {
             characters[j],
             characters[i]
         ];
-
     }
 
 
@@ -120,8 +115,10 @@ function generatePassword(length = 14) {
 
 
 /*
-    OBTENER TODOS LOS USUARIOS
-*/
+ * =========================================
+ * OBTENER TODOS
+ * =========================================
+ */
 
 async function getUsers(req, res) {
 
@@ -134,32 +131,33 @@ async function getUsers(req, res) {
 
     } catch (error) {
 
-        console.error(error);
+        console.error(
+            "Error al obtener usuarios:",
+            error
+        );
 
         return res.status(500).json({
             message:
                 "Error al obtener los usuarios"
         });
-
     }
 }
 
 
 /*
-    OBTENER USUARIO POR ID
-*/
+ * =========================================
+ * OBTENER POR ID
+ * =========================================
+ */
 
 async function getUserById(req, res) {
 
     try {
 
-        const { id } =
-            req.params;
-
+        const { id } = req.params;
 
         const user =
             await userModel.getUserById(id);
-
 
         if (!user) {
 
@@ -167,34 +165,30 @@ async function getUserById(req, res) {
                 message:
                     "Usuario no encontrado"
             });
-
         }
-
 
         return res.json(user);
 
     } catch (error) {
 
-        console.error(error);
+        console.error(
+            "Error al obtener usuario:",
+            error
+        );
 
         return res.status(500).json({
             message:
                 "Error al obtener el usuario"
         });
-
     }
 }
 
 
 /*
-    CREAR SUPERVISOR
-
-    IMPORTANTE:
-    Este endpoint NO recibe branch.
-
-    La sede se asignará posteriormente
-    desde el módulo de gestión de sedes.
-*/
+ * =========================================
+ * CREAR SUPERVISOR
+ * =========================================
+ */
 
 async function createUser(req, res) {
 
@@ -203,22 +197,14 @@ async function createUser(req, res) {
         const {
             names,
             surnames,
-            email
+            email,
+            branchId
         } = req.body;
 
-
-        /*
-            Desde este módulo únicamente
-            se pueden crear SUPERVISORES.
-        */
 
         const role =
             "SUPERVISOR";
 
-
-        /*
-            Validaciones
-        */
 
         if (
             !names ||
@@ -230,37 +216,20 @@ async function createUser(req, res) {
                 message:
                     "Nombres, apellidos y correo son obligatorios"
             });
-
         }
 
 
         const cleanNames =
-            names.trim();
+            String(names).trim();
 
         const cleanSurnames =
-            surnames.trim();
+            String(surnames).trim();
 
         const cleanEmail =
-            email.trim().toLowerCase();
+            String(email)
+                .trim()
+                .toLowerCase();
 
-
-        if (
-            !cleanNames ||
-            !cleanSurnames ||
-            !cleanEmail
-        ) {
-
-            return res.status(400).json({
-                message:
-                    "Los datos proporcionados no son válidos"
-            });
-
-        }
-
-
-        /*
-            Comprobar email existente
-        */
 
         const existingUser =
             await userModel.getUserByEmail(
@@ -274,24 +243,81 @@ async function createUser(req, res) {
                 message:
                     "El email ya está registrado"
             });
-
         }
 
 
-        /*
-            Generar contraseña temporal
-        */
+        let normalizedBranchId = null;
+
+
+        if (
+            branchId !== null &&
+            branchId !== undefined &&
+            branchId !== ""
+        ) {
+
+            normalizedBranchId =
+                Number(branchId);
+
+
+            if (
+                !Number.isInteger(
+                    normalizedBranchId
+                ) ||
+                normalizedBranchId <= 0
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "La sede seleccionada no es válida"
+                });
+            }
+
+
+            const branch =
+                await branchModel.getBranchById(
+                    normalizedBranchId
+                );
+
+
+            if (!branch) {
+
+                return res.status(404).json({
+                    message:
+                        "La sede seleccionada no existe"
+                });
+            }
+
+
+            if (
+                String(branch.status) !== "1"
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "La sede seleccionada está inactiva"
+                });
+            }
+
+
+            const assignedSupervisor =
+                await userModel.getSupervisorByBranchId(
+                    normalizedBranchId
+                );
+
+
+            if (assignedSupervisor) {
+
+                return res.status(409).json({
+                    message:
+                        "La sede seleccionada ya está asignada a otro supervisor"
+                });
+            }
+        }
+
 
         const initialPassword =
             generatePassword(14);
 
-
-        /*
-            Hash de la contraseña
-
-            La contraseña original NO se guarda
-            en la base de datos.
-        */
 
         const hashedPassword =
             await bcrypt.hash(
@@ -300,13 +326,6 @@ async function createUser(req, res) {
             );
 
 
-        /*
-            Crear usuario
-
-            NO se envía branch.
-            La sede se asignará posteriormente.
-        */
-
         const userId =
             await userModel.createUser(
                 cleanNames,
@@ -314,13 +333,10 @@ async function createUser(req, res) {
                 role,
                 cleanEmail,
                 hashedPassword,
-                true
+                "1",
+                normalizedBranchId
             );
 
-
-        /*
-            Enviar credenciales por correo
-        */
 
         try {
 
@@ -338,79 +354,21 @@ async function createUser(req, res) {
                 text: `
 Hola ${cleanNames} ${cleanSurnames}.
 
-Se ha creado tu cuenta de SUPERVISOR en el Observatorio de Bienestar Financiero.
-
-Tus datos de acceso son:
+Se ha creado tu cuenta de SUPERVISOR.
 
 Correo: ${cleanEmail}
 Contraseña temporal: ${initialPassword}
 
-Por seguridad, no compartas estas credenciales.
+${normalizedBranchId
+    ? "Tienes una sede asignada desde el momento de creación."
+    : "Actualmente no tienes una sede asignada."
+}
 
-Saludos,
+Por seguridad, cambia tu contraseña después de iniciar sesión.
+
 Observatorio de Bienestar Financiero
-                `,
-
-                html: `
-                    <div style="
-                        font-family: Arial, sans-serif;
-                        max-width: 600px;
-                        margin: 0 auto;
-                    ">
-
-                        <h2>
-                            Observatorio de Bienestar Financiero
-                        </h2>
-
-                        <p>
-                            Hola
-                            <strong>
-                                ${cleanNames} ${cleanSurnames}
-                            </strong>.
-                        </p>
-
-                        <p>
-                            Se ha creado tu cuenta de
-                            <strong>SUPERVISOR</strong>.
-                        </p>
-
-                        <p>
-                            Tus datos de acceso son:
-                        </p>
-
-                        <div style="
-                            padding: 15px;
-                            background: #f4f4f4;
-                            border-radius: 8px;
-                        ">
-
-                            <p>
-                                <strong>Correo:</strong>
-                                ${cleanEmail}
-                            </p>
-
-                            <p>
-                                <strong>
-                                    Contraseña temporal:
-                                </strong>
-                                ${initialPassword}
-                            </p>
-
-                        </div>
-
-                        <p>
-                            Por seguridad, no compartas
-                            estas credenciales.
-                        </p>
-
-                        <p>
-                            Observatorio de Bienestar Financiero
-                        </p>
-
-                    </div>
                 `
             });
-
 
         } catch (mailError) {
 
@@ -420,81 +378,342 @@ Observatorio de Bienestar Financiero
             );
 
 
-            /*
-                Intentamos eliminar el usuario
-                creado si el correo falla.
-            */
-
-            try {
-
-                await userModel.deleteUser(
-                    userId
-                );
-
-            } catch (deleteError) {
-
-                console.error(
-                    "No se pudo eliminar el usuario después del fallo del correo:",
-                    deleteError
-                );
-
-            }
+            await userModel.deleteUser(
+                userId
+            );
 
 
             return res.status(500).json({
                 message:
                     "No se pudo enviar el correo con las credenciales"
             });
-
         }
 
 
-        /*
-            No devolvemos la contraseña
-            al frontend.
+        const createdUser =
+            await userModel.getUserById(
+                userId
+            );
 
-            Tampoco devolvemos branch,
-            porque todavía no existe una
-            asignación de sede.
-        */
 
         return res.status(201).json({
 
             message:
                 "Supervisor creado correctamente y credenciales enviadas por correo",
 
-            user: {
-                id: userId,
-                names: cleanNames,
-                surnames: cleanSurnames,
-                role,
-                email: cleanEmail,
-                status: true
-            }
+            user:
+                createdUser
 
         });
 
     } catch (error) {
 
         console.error(
-            "Error al crear usuario:",
+            "Error al crear supervisor:",
             error
         );
 
-
-        return res.status(500).json({
-
+        return res.status(
+            error.statusCode || 500
+        ).json({
             message:
+                error.message ||
                 "El usuario no pudo ser creado"
-
         });
-
     }
 }
 
+
 /*
-    ACTIVAR / DESACTIVAR USUARIO
-*/
+ * =========================================
+ * CREAR ENCUESTADOR
+ * =========================================
+ */
+
+async function createSurveyor(req, res) {
+
+    try {
+
+        const {
+            names,
+            surnames,
+            email
+        } = req.body;
+
+
+        const supervisorId =
+            req.user.id;
+
+
+        if (
+            !names ||
+            !surnames ||
+            !email
+        ) {
+
+            return res.status(400).json({
+                message:
+                    "Nombres, apellidos y correo son obligatorios"
+            });
+        }
+
+
+        const cleanNames =
+            String(names).trim();
+
+        const cleanSurnames =
+            String(surnames).trim();
+
+        const cleanEmail =
+            String(email)
+                .trim()
+                .toLowerCase();
+
+
+        const supervisor =
+            await userModel.getUserById(
+                supervisorId
+            );
+
+
+        if (!supervisor) {
+
+            return res.status(404).json({
+                message:
+                    "Supervisor no encontrado"
+            });
+        }
+
+
+        if (
+            String(supervisor.role)
+                .toUpperCase() !==
+            "SUPERVISOR"
+        ) {
+
+            return res.status(403).json({
+                message:
+                    "Solo un supervisor puede crear encuestadores"
+            });
+        }
+
+
+        if (!supervisor.branchId) {
+
+            return res.status(400).json({
+                message:
+                    "No tienes una sede asignada. El administrador debe asignarte una sede antes de crear encuestadores."
+            });
+        }
+
+
+        const branch =
+            await branchModel.getBranchById(
+                supervisor.branchId
+            );
+
+
+        if (!branch) {
+
+            return res.status(400).json({
+                message:
+                    "La sede asignada ya no existe"
+            });
+        }
+
+
+        if (
+            String(branch.status) !== "1"
+        ) {
+
+            return res.status(400).json({
+                message:
+                    "Tu sede está inactiva. No puedes crear encuestadores."
+            });
+        }
+
+
+        const existingUser =
+            await userModel.getUserByEmail(
+                cleanEmail
+            );
+
+
+        if (existingUser) {
+
+            return res.status(409).json({
+                message:
+                    "El email ya está registrado"
+            });
+        }
+
+
+        const role =
+            "SURVEYOR";
+
+
+        const initialPassword =
+            generatePassword(14);
+
+
+        const hashedPassword =
+            await bcrypt.hash(
+                initialPassword,
+                10
+            );
+
+
+        const userId =
+            await userModel.createUser(
+                cleanNames,
+                cleanSurnames,
+                role,
+                cleanEmail,
+                hashedPassword,
+                "1",
+                supervisor.branchId
+            );
+
+
+        try {
+
+            await transporter.sendMail({
+
+                from:
+                    process.env.SMTP_FROM,
+
+                to:
+                    cleanEmail,
+
+                subject:
+                    "Acceso como encuestador - Observatorio",
+
+                text: `
+Hola ${cleanNames} ${cleanSurnames}.
+
+Tu cuenta de ENCUESTADOR ha sido creada correctamente.
+
+Sede: ${branch.name}
+Campus: ${branch.campus}
+
+Correo: ${cleanEmail}
+Contraseña temporal: ${initialPassword}
+
+Por seguridad, cambia tu contraseña después de iniciar sesión.
+
+Observatorio de Bienestar Financiero
+                `
+            });
+
+        } catch (mailError) {
+
+            console.error(
+                "Error al enviar correo:",
+                mailError
+            );
+
+
+            await userModel.deleteUser(
+                userId
+            );
+
+
+            return res.status(500).json({
+                message:
+                    "No se pudo enviar el correo con las credenciales"
+            });
+        }
+
+
+        const createdUser =
+            await userModel.getUserById(
+                userId
+            );
+
+
+        return res.status(201).json({
+
+            message:
+                "Encuestador creado correctamente y credenciales enviadas por correo",
+
+            user:
+                createdUser
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Error al crear encuestador:",
+            error
+        );
+
+        return res.status(500).json({
+            message:
+                "El encuestador no pudo ser creado"
+        });
+    }
+}
+
+
+/*
+ * =========================================
+ * OBTENER ENCUESTADORES DEL SUPERVISOR
+ * =========================================
+ */
+
+async function getSurveyors(req, res) {
+
+    try {
+
+        const supervisor =
+            await userModel.getUserById(
+                req.user.id
+            );
+
+
+        if (!supervisor) {
+
+            return res.status(404).json({
+                message:
+                    "Supervisor no encontrado"
+            });
+        }
+
+
+        if (!supervisor.branchId) {
+            return res.json([]);
+        }
+
+
+        const surveyors =
+            await userModel.getSurveyorsByBranch(
+                supervisor.branchId
+            );
+
+
+        return res.json(surveyors);
+
+    } catch (error) {
+
+        console.error(
+            "Error cargando encuestadores:",
+            error
+        );
+
+        return res.status(500).json({
+            message:
+                "Error interno del servidor"
+        });
+    }
+}
+
+
+/*
+ * =========================================
+ * ACTIVAR / DESACTIVAR SUPERVISOR
+ * =========================================
+ */
 
 async function updateUserStatus(
     req,
@@ -503,22 +722,36 @@ async function updateUserStatus(
 
     try {
 
-        const { id } =
-            req.params;
+        const { id } = req.params;
 
-        const { status } =
-            req.body;
+        const { status } = req.body;
+
+
+        let normalizedStatus;
 
 
         if (
-            typeof status !== "boolean"
+            status === "1" ||
+            status === 1 ||
+            status === true
         ) {
+
+            normalizedStatus = "1";
+
+        } else if (
+            status === "0" ||
+            status === 0 ||
+            status === false
+        ) {
+
+            normalizedStatus = "0";
+
+        } else {
 
             return res.status(400).json({
                 message:
-                    "El estado debe ser booleano"
+                    "El estado debe ser 1 o 0"
             });
-
         }
 
 
@@ -534,14 +767,8 @@ async function updateUserStatus(
                 message:
                     "Usuario no encontrado"
             });
-
         }
 
-
-        /*
-            Desde este módulo únicamente
-            se gestionan SUPERVISORES.
-        */
 
         if (
             String(user.role)
@@ -553,14 +780,13 @@ async function updateUserStatus(
                 message:
                     "Solo se pueden gestionar supervisores"
             });
-
         }
 
 
         const affectedRows =
             await userModel.updateUserStatus(
                 id,
-                status
+                normalizedStatus
             );
 
 
@@ -570,28 +796,25 @@ async function updateUserStatus(
                 message:
                     "No se pudo actualizar el estado"
             });
-
         }
 
 
         return res.json({
 
             message:
-                status
+                normalizedStatus === "1"
                     ? "Supervisor activado correctamente"
                     : "Supervisor desactivado correctamente",
 
             user: {
-
                 id:
                     user.id,
 
-                status
-
+                status:
+                    normalizedStatus
             }
 
         });
-
 
     } catch (error) {
 
@@ -600,17 +823,314 @@ async function updateUserStatus(
             error
         );
 
-
         return res.status(500).json({
             message:
                 "Error interno del servidor"
         });
-
     }
 }
+
+
+/*
+ * =========================================
+ * ACTUALIZAR SEDE DEL SUPERVISOR
+ * =========================================
+ */
+
+async function updateUserBranch(
+    req,
+    res
+) {
+
+    try {
+
+        const { id } = req.params;
+
+        let { branchId } = req.body;
+
+
+        if (
+            branchId === "" ||
+            branchId === undefined
+        ) {
+            branchId = null;
+        }
+
+
+        if (
+            branchId !== null
+        ) {
+
+            branchId =
+                Number(branchId);
+
+
+            if (
+                !Number.isInteger(branchId) ||
+                branchId <= 0
+            ) {
+
+                return res.status(400).json({
+                    message:
+                        "La sede seleccionada no es válida"
+                });
+            }
+        }
+
+
+        const user =
+            await userModel.getUserById(
+                id
+            );
+
+
+        if (!user) {
+
+            return res.status(404).json({
+                message:
+                    "Usuario no encontrado"
+            });
+        }
+
+
+        if (
+            String(user.role)
+                .toUpperCase() !==
+            "SUPERVISOR"
+        ) {
+
+            return res.status(400).json({
+                message:
+                    "Solo se puede asignar sede a supervisores"
+            });
+        }
+
+
+        await userModel.updateUserBranch(
+            id,
+            branchId
+        );
+
+
+        const updatedUser =
+            await userModel.getUserById(
+                id
+            );
+
+
+        return res.json({
+
+            message:
+                branchId === null
+                    ? "Sede retirada correctamente"
+                    : "Sede actualizada correctamente",
+
+            user:
+                updatedUser
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Error actualizando sede:",
+            error
+        );
+
+        return res.status(
+            error.statusCode || 500
+        ).json({
+            message:
+                error.message ||
+                "No se pudo actualizar la sede"
+        });
+    }
+}
+
+
+/*
+ * =========================================
+ * MI PERFIL
+ * =========================================
+ */
+
+async function getMe(req, res) {
+
+    try {
+
+        const user =
+            await userModel.getUserById(
+                req.user.id
+            );
+
+
+        if (!user) {
+
+            return res.status(404).json({
+                message:
+                    "Usuario no encontrado"
+            });
+        }
+
+
+        if (
+            String(user.status) !== "1"
+        ) {
+
+            return res.status(403).json({
+                message:
+                    "El usuario está inactivo"
+            });
+        }
+
+
+        return res.json(user);
+
+    } catch (error) {
+
+        console.error(
+            "Error al obtener perfil:",
+            error
+        );
+
+        return res.status(500).json({
+            message:
+                "Error al obtener el perfil"
+        });
+    }
+}
+
+
+/*
+ * =========================================
+ * CAMBIAR MI PASSWORD
+ * =========================================
+ */
+
+async function changePassword(
+    req,
+    res
+) {
+
+    try {
+
+        const {
+            currentPassword,
+            newPassword
+        } = req.body;
+
+
+        if (
+            !currentPassword ||
+            !newPassword
+        ) {
+
+            return res.status(400).json({
+                message:
+                    "La contraseña actual y la nueva son obligatorias"
+            });
+        }
+
+
+        if (
+            newPassword.length < 8
+        ) {
+
+            return res.status(400).json({
+                message:
+                    "La nueva contraseña debe tener al menos 8 caracteres"
+            });
+        }
+
+
+        const user =
+            await userModel.getUserByIdWithPassword(
+                req.user.id
+            );
+
+
+        if (!user) {
+
+            return res.status(404).json({
+                message:
+                    "Usuario no encontrado"
+            });
+        }
+
+
+        const correct =
+            await bcrypt.compare(
+                currentPassword,
+                user.password
+            );
+
+
+        if (!correct) {
+
+            return res.status(400).json({
+                message:
+                    "La contraseña actual es incorrecta"
+            });
+        }
+
+
+        const samePassword =
+            await bcrypt.compare(
+                newPassword,
+                user.password
+            );
+
+
+        if (samePassword) {
+
+            return res.status(400).json({
+                message:
+                    "La nueva contraseña debe ser diferente"
+            });
+        }
+
+
+        const hashedPassword =
+            await bcrypt.hash(
+                newPassword,
+                10
+            );
+
+
+        await userModel.updatePassword(
+            user.id,
+            hashedPassword
+        );
+
+
+        return res.json({
+            message:
+                "Contraseña actualizada correctamente"
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Error al cambiar contraseña:",
+            error
+        );
+
+        return res.status(500).json({
+            message:
+                "No se pudo cambiar la contraseña"
+        });
+    }
+}
+
+
 module.exports = {
     getUsers,
     getUserById,
     createUser,
-    updateUserStatus
+    createSurveyor,
+    getSurveyors,
+    updateUserStatus,
+    updateUserBranch,
+    getMe,
+    changePassword
 };

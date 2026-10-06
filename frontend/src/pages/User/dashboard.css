@@ -1205,3 +1205,159 @@
     padding-top: 16px;
   }
 }
+
+/* =========================================
+   PERFIL
+========================================= */
+
+.profile-section {
+    width: 100%;
+    max-width: 1000px;
+    margin: 40px auto 80px;
+}
+
+.profile-section h2 {
+    margin: 0 0 8px;
+    color: var(--text-main);
+    font-family: var(--font-serif);
+    font-size: 36px;
+}
+
+.profile-description {
+    margin-bottom: 30px;
+    color: var(--text-muted);
+}
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.profile-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 18px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.018);
+}
+
+.profile-label {
+    color: #8fa3c2;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+}
+
+.profile-card strong {
+    color: var(--text-main);
+    font-size: 15px;
+}
+
+.profile-password {
+    margin-top: 35px;
+    padding: 26px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--card-bg);
+}
+
+.profile-password h3 {
+    margin: 0 0 22px;
+    color: var(--text-main);
+    font-family: var(--font-serif);
+    font-size: 25px;
+}
+
+.profile-password-form {
+    display: grid;
+    gap: 18px;
+}
+
+.profile-password-form .create-submit {
+    width: fit-content;
+    justify-self: end;
+}
+
+@media (max-width: 650px) {
+
+    .profile-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-password-form .create-submit {
+        width: 100%;
+    }
+
+}
+/* =========================================
+   HEADER ACTIONS
+========================================= */
+
+.dashboard-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+
+/* =========================================
+   SURVEYOR
+========================================= */
+
+.surveyor-home {
+    max-width: 900px;
+    margin: 55px auto 80px;
+}
+
+.surveyor-home h2 {
+    margin: 0 0 12px;
+    color: var(--text-main);
+    font-family: var(--font-serif);
+    font-size: 46px;
+}
+
+.surveyor-home p {
+    max-width: 720px;
+    color: var(--text-muted);
+    font-size: 16px;
+    line-height: 1.7;
+}
+
+.surveyor-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 30px;
+}
+
+
+@media (max-width: 650px) {
+
+    .dashboard-header-actions {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .dashboard-header-actions .open-data-button {
+        width: 100%;
+    }
+
+    .surveyor-home h2 {
+        font-size: 38px;
+    }
+
+    .surveyor-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .surveyor-actions button {
+        width: 100%;
+    }
+
+}
