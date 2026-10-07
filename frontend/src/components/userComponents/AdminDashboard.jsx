@@ -3,6 +3,7 @@ import {
     useMemo,
     useState
 } from "react";
+import { useNavigate } from "react-router-dom";
 
 import {
     getUsers
@@ -20,6 +21,7 @@ import "../styles/dashboard.css";
 
 
 function AdminDashboard() {
+    const navigate = useNavigate();
 
     const [users, setUsers] =
         useState([]);
@@ -179,6 +181,7 @@ function AdminDashboard() {
                     <button
                         className="open-data-button"
                         type="button"
+                        onClick={() => navigate("/datos-abiertos")}
                     >
                         Ver módulo Datos Abiertos ↗
                     </button>

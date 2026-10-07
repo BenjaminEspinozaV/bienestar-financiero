@@ -9,12 +9,12 @@
     "lint": "eslint .",
     "preview": "vite preview"
   },
-"dependencies": {
-  "react": "^19.2.8",
-  "react-dom": "^19.2.8",
-  "react-router-dom": "^7.18.3",
-  "recharts": "^3.10.1",
-  "sweetalert2": "^11.26.25"
+  "dependencies": {
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.3",
+    "recharts": "^3.10.1",
+    "sweetalert2": "^11.26.25"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -23,6 +23,7 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 
 import ImportarICA from "./ImportarICA";
+import PrivateSectorUpload from "../PrivateSectorUpload/PrivateSectorUpload";
 
 import "./dashboard.css";
 
@@ -130,14 +131,26 @@ function UserDashboard() {
       } catch (error) {
         console.error(error);
 
-        setError("No se pudieron cargar los datos del administrador.");
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar los datos del administrador.";
+
+        if (/token requerido|token inválido|token expirado/i.test(message)) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
+          navigate("/login", { replace: true });
+          return;
+        }
+
+        setError(message);
       } finally {
         setLoading(false);
       }
     }
 
     loadAdminData();
-  }, [isAdmin, refreshData]);
+  }, [isAdmin, navigate, refreshData]);
 
   // =================================
   // SUPERVISORES
@@ -346,7 +359,11 @@ const handleLogout = () => {
                   </p>
                 </div>
 
-                <button className="open-data-button" type="button">
+                <button
+                  className="open-data-button"
+                  type="button"
+                  onClick={() => navigate("/datos-abiertos")}
+                >
                   Ver módulo Datos Abiertos ↗
                 </button>
               </section>
@@ -386,8 +403,11 @@ const handleLogout = () => {
 
   {isAdmin && (
     <button
-      className="dashboard-tab"
+      className={`dashboard-tab ${
+        activeTab === "private-sector" ? "active" : ""
+      }`}
       type="button"
+      onClick={() => setActiveTab("private-sector")}
     >
       ║ Cargar datos Sector Privado
     </button>
@@ -451,6 +471,10 @@ const handleLogout = () => {
 
 {isAdmin && activeTab === "ica" && (
   <ImportarICA />
+)}
+
+{isAdmin && activeTab === "private-sector" && (
+  <PrivateSectorUpload />
 )}
 
 {/* =========================

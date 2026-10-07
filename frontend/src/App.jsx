@@ -9,10 +9,10 @@ import Login from "./pages/Login/Login";
 import UserDashboard from "./pages/User/UserDashboard";
 
 import PrivateSector from "./pages/PrivateSector/PrivateSector";
-import PrivateSectorUpload from "./pages/PrivateSectorUpload/PrivateSectorUpload";
 
 import DashboardICA from "./pages/DashboardICA/DashboardICA";
 import ImportarICA from "./pages/User/ImportarICA";
+import DatosAbiertos from "./pages/DatosAbiertos/DatosAbiertos";
 
 function App() {
   return (
@@ -26,14 +26,11 @@ function App() {
 
         <Route path="/about" element={<About />} />
 
+        <Route path="/datos-abiertos" element={<DatosAbiertos />} />
+
         <Route path="/user-dashboard" element={<UserDashboard />} />
 
         <Route path="/private-sector" element={<PrivateSector />} />
-
-        <Route
-          path="/private-sector-upload"
-          element={<PrivateSectorUpload />}
-        />
 
         <Route path="/ica" element={<DashboardICA />} />
 

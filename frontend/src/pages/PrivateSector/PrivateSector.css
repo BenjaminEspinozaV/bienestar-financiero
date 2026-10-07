@@ -383,6 +383,28 @@ select:disabled {
     letter-spacing: 0;
 }
 
+.private-sector-kpi-variation {
+
+    font-size: 11px;
+
+    line-height: 1.25;
+}
+
+.private-sector-kpi-variation.positive {
+
+    color: #35d49a;
+}
+
+.private-sector-kpi-variation.negative {
+
+    color: #ff4d55;
+}
+
+.private-sector-kpi-variation.neutral {
+
+    color: #7588a8;
+}
+
 
 .private-sector-kpi-value.cyan,
 .cyan-title {

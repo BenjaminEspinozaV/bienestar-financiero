@@ -85,6 +85,50 @@ function formatVariation(
     return `${sign}${number.toFixed(2)} pts`;
 }
 
+function getKpiVariation(
+    currentValue,
+    previousValue,
+    previousSemester,
+    unit = "",
+    reverse = false
+) {
+    if (!previousSemester) {
+        return {
+            text: "Sin periodo anterior",
+            tone: "neutral"
+        };
+    }
+
+    const hasValidValue = (value) => (
+        value !== null
+        && value !== undefined
+        && value !== ""
+        && Number.isFinite(Number(value))
+    );
+
+    if (!hasValidValue(currentValue) || !hasValidValue(previousValue)) {
+        return {
+            text: "Sin comparación disponible",
+            tone: "neutral"
+        };
+    }
+
+    const difference = Number(currentValue) - Number(previousValue);
+    const direction = difference > 0 ? "↑" : difference < 0 ? "↓" : "→";
+    const sign = difference > 0 ? "+" : "";
+    const tone = difference === 0
+        ? "neutral"
+        : (reverse ? difference < 0 : difference > 0)
+            ? "positive"
+            : "negative";
+    const unitLabel = unit ? ` ${unit}` : "";
+
+    return {
+        text: `${direction} ${sign}${difference.toFixed(1)}${unitLabel} vs ${previousSemester}`,
+        tone
+    };
+}
+
 
 
 function CustomTooltip({
@@ -264,6 +308,7 @@ function PrivateSector() {
             setLoading(true);
 
             setError("");
+            setData(null);
 
 
             const result =
@@ -346,6 +391,8 @@ function PrivateSector() {
                     summary,
                     macroSummary
                 } = data;
+                const previous = data.previousComparison;
+                const previousSemester = previous?.semester;
 
 
                 return [
@@ -367,7 +414,13 @@ function PrivateSector() {
                             "cyan",
 
                         detail:
-                            `Periodo ${summary.semester}`
+                            `Periodo ${summary.semester}`,
+
+                        variation: getKpiVariation(
+                            summary.ice,
+                            previous?.ice,
+                            previousSemester
+                        )
                     },
 
 
@@ -389,7 +442,14 @@ function PrivateSector() {
                             "green",
 
                         detail:
-                            `${summary.positiveCount} de ${summary.companyCount} empresas`
+                            `${summary.positiveCount} de ${summary.companyCount} empresas`,
+
+                        variation: getKpiVariation(
+                            summary.investmentPercentage,
+                            previous?.investmentPercentage,
+                            previousSemester,
+                            "pp"
+                        )
                     },
 
 
@@ -398,15 +458,15 @@ function PrivateSector() {
                             "EXPECTATIVA PIB",
 
                         value:
-                            formatNumber(
-                                macroSummary
-                                    ?.pib
-                                    ?.percentage,
-                                1
-                            ),
+                            macroSummary?.pib
+                                ? formatNumber(
+                                    macroSummary.pib.percentage,
+                                    1
+                                )
+                                : "Sin datos",
 
                         unit:
-                            "%",
+                            macroSummary?.pib ? "%" : "",
 
                         color:
                             "purple",
@@ -416,7 +476,14 @@ function PrivateSector() {
                                 ?.pib
                                 ?.name
                             ||
-                            "Sin datos"
+                            "Sin datos",
+
+                        variation: getKpiVariation(
+                            macroSummary?.pib?.percentage,
+                            previous?.macroSummary?.pib?.percentage,
+                            previousSemester,
+                            "pp"
+                        )
                     },
 
 
@@ -425,15 +492,15 @@ function PrivateSector() {
                             "EXPECTATIVA INFLACIÓN",
 
                         value:
-                            formatNumber(
-                                macroSummary
-                                    ?.inflation
-                                    ?.percentage,
-                                1
-                            ),
+                            macroSummary?.inflation
+                                ? formatNumber(
+                                    macroSummary.inflation.percentage,
+                                    1
+                                )
+                                : "Sin datos",
 
                         unit:
-                            "%",
+                            macroSummary?.inflation ? "%" : "",
 
                         color:
                             "yellow",
@@ -443,7 +510,15 @@ function PrivateSector() {
                                 ?.inflation
                                 ?.name
                             ||
-                            "Sin datos"
+                            "Sin datos",
+
+                        variation: getKpiVariation(
+                            macroSummary?.inflation?.percentage,
+                            previous?.macroSummary?.inflation?.percentage,
+                            previousSemester,
+                            "pp",
+                            true
+                        )
                     },
 
 
@@ -452,15 +527,15 @@ function PrivateSector() {
                             "EXPECTATIVA TIPO DE CAMBIO",
 
                         value:
-                            formatNumber(
-                                macroSummary
-                                    ?.exchangeRate
-                                    ?.percentage,
-                                1
-                            ),
+                            macroSummary?.exchangeRate
+                                ? formatNumber(
+                                    macroSummary.exchangeRate.percentage,
+                                    1
+                                )
+                                : "Sin datos",
 
                         unit:
-                            "%",
+                            macroSummary?.exchangeRate ? "%" : "",
 
                         color:
                             "white",
@@ -470,7 +545,15 @@ function PrivateSector() {
                                 ?.exchangeRate
                                 ?.name
                             ||
-                            "Sin datos"
+                            "Sin datos",
+
+                        variation: getKpiVariation(
+                            macroSummary?.exchangeRate?.percentage,
+                            previous?.macroSummary?.exchangeRate?.percentage,
+                            previousSemester,
+                            "pp",
+                            true
+                        )
                     }
 
                 ];
@@ -654,7 +737,7 @@ function PrivateSector() {
                             type="button"
                             onClick={
                                 () =>
-                                    loadDashboard()
+                                    loadDashboard(selectedSemester)
                             }
                         >
 
@@ -882,7 +965,7 @@ function PrivateSector() {
 
                                                 <option
                                                     key={
-                                                        period.id
+                                                        period.semester
                                                     }
                                                     value={
                                                         period.semester
@@ -961,6 +1044,11 @@ function PrivateSector() {
 
                                     </div>
 
+                                    <span
+                                        className={`private-sector-kpi-variation ${card.variation.tone}`}
+                                    >
+                                        {card.variation.text}
+                                    </span>
 
                                     <p>
                                         {card.detail}
@@ -1904,39 +1992,9 @@ function PrivateSector() {
                             </h3>
 
                             <p>
-
-                                La respuesta más frecuente es “
-                                {
-                                    data
-                                        .macroSummary
-                                        .pib
-                                        ?.name
-                                    ||
-                                    "Sin datos"
-                                }”,
-                                con{" "}
-
-                                {
-                                    data
-                                        .macroSummary
-                                        .pib
-                                        ?.count
-                                    ||
-                                    0
-                                }
-
-                                {" "}empresas ({
-
-                                    formatNumber(
-                                        data
-                                            .macroSummary
-                                            .pib
-                                            ?.percentage,
-                                        1
-                                    )
-
-                                }%).
-
+                                {data.macroSummary.pib
+                                    ? <>La respuesta más frecuente es “{data.macroSummary.pib.name}”, con {data.macroSummary.pib.count} empresas ({formatNumber(data.macroSummary.pib.percentage, 1)}%).</>
+                                    : "No hay datos disponibles para este indicador."}
                             </p>
 
                         </article>
@@ -1952,38 +2010,9 @@ function PrivateSector() {
                             </h3>
 
                             <p>
-
-                                “{
-                                    data
-                                        .macroSummary
-                                        .inflation
-                                        ?.name
-                                    ||
-                                    "Sin datos"
-                                }”
-                                concentra{" "}
-
-                                {
-                                    data
-                                        .macroSummary
-                                        .inflation
-                                        ?.count
-                                    ||
-                                    0
-                                }
-
-                                {" "}respuestas ({
-
-                                    formatNumber(
-                                        data
-                                            .macroSummary
-                                            .inflation
-                                            ?.percentage,
-                                        1
-                                    )
-
-                                }%).
-
+                                {data.macroSummary.inflation
+                                    ? <>“{data.macroSummary.inflation.name}” concentra {data.macroSummary.inflation.count} respuestas ({formatNumber(data.macroSummary.inflation.percentage, 1)}%).</>
+                                    : "No hay datos disponibles para este indicador."}
                             </p>
 
                         </article>
@@ -1999,38 +2028,9 @@ function PrivateSector() {
                             </h3>
 
                             <p>
-
-                                “{
-                                    data
-                                        .macroSummary
-                                        .exchangeRate
-                                        ?.name
-                                    ||
-                                    "Sin datos"
-                                }”
-                                registra{" "}
-
-                                {
-                                    data
-                                        .macroSummary
-                                        .exchangeRate
-                                        ?.count
-                                    ||
-                                    0
-                                }
-
-                                {" "}respuestas ({
-
-                                    formatNumber(
-                                        data
-                                            .macroSummary
-                                            .exchangeRate
-                                            ?.percentage,
-                                        1
-                                    )
-
-                                }%).
-
+                                {data.macroSummary.exchangeRate
+                                    ? <>“{data.macroSummary.exchangeRate.name}” registra {data.macroSummary.exchangeRate.count} respuestas ({formatNumber(data.macroSummary.exchangeRate.percentage, 1)}%).</>
+                                    : "No hay datos disponibles para este indicador."}
                             </p>
 
                         </article>
