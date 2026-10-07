@@ -1,52 +1,164 @@
 import "./App.css";
 
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import {
+    BrowserRouter,
+    Routes,
+    Route
+} from "react-router-dom";
 
-import Home from "./pages/Home/Home";
-import Methodology from "./pages/Methodology/Methodology";
-import Events from "./pages/Events/Events";
-import About from "./pages/About/AboutPulso";
-import Login from "./pages/Login/Login";
-import UserDashboard from "./pages/User/UserDashboard";
+import Home
+    from "./pages/Home/Home";
 
-import PrivateSector from "./pages/PrivateSector/PrivateSector";
-import PrivateSectorUpload from "./pages/PrivateSectorUpload/PrivateSectorUpload";
+import Methodology
+    from "./pages/Methodology/Methodology";
 
-import DashboardICA from "./pages/DashboardICA/DashboardICA";
-import ImportarICA from "./pages/User/ImportarICA";
+import Events
+    from "./pages/Events/Events";
+
+import About
+    from "./pages/About/AboutPulso";
+
+import Login
+    from "./pages/Login/Login";
+
+import UserDashboard
+    from "./pages/User/UserDashboard";
+
+import PrivateSector
+    from "./pages/PrivateSector/PrivateSector";
+
+import PrivateSectorUpload
+    from "./pages/PrivateSectorUpload/PrivateSectorUpload";
+
+import DashboardICA
+    from "./pages/DashboardICA/DashboardICA";
+
+import ImportarICA
+    from "./pages/User/ImportarICA";
+
+import ForgotPasswordPage
+    from "./pages/Login/ForgotPasswordPage";
+
+import ResetPasswordPage
+    from "./pages/Login/ResetPasswordPage";
+
+import ProtectedRoute
+    from "./components/ProtectedRoute";
+
 
 function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
 
-        <Route path="/login" element={<Login />} />
+    return (
 
-        <Route path="/methodology" element={<Methodology />} />
+        <BrowserRouter>
 
-        <Route path="/events" element={<Events />} />
+            <Routes>
 
-        <Route path="/about" element={<About />} />
+                <Route
+                    path="/"
+                    element={<Home />}
+                />
 
-        <Route path="/user-dashboard" element={<UserDashboard />} />
 
-        <Route path="/private-sector" element={<PrivateSector />} />
+                <Route
+                    path="/login"
+                    element={<Login />}
+                />
 
-        <Route
-          path="/private-sector-upload"
-          element={<PrivateSectorUpload />}
-        />
+<Route
+    path="/events"
+    element={<Events />}
+ />
 
-        <Route path="/ica" element={<DashboardICA />} />
+                <Route
+                    path="/methodology"
+                    element={<Methodology />}
+                />
 
-        <Route
-          path="/user/importar-ica"
-          element={<ImportarICA />}
-        />
-      </Routes>
-    </BrowserRouter>
-  );
+
+                <Route
+                    path="/about"
+                    element={<About />}
+                />
+
+
+                <Route
+                    path="/user-dashboard"
+                    element={
+                        <ProtectedRoute
+                            allowedRoles={[
+                                "ADMIN",
+                                "SUPERVISOR",
+                                "SURVEYOR"
+                            ]}
+                        >
+                            <UserDashboard />
+                        </ProtectedRoute>
+                    }
+                />
+
+
+                <Route
+                    path="/private-sector"
+                    element={<PrivateSector />}
+                />
+
+
+                <Route
+                    path="/private-sector-upload"
+                    element={
+                        <ProtectedRoute
+                            allowedRoles={[
+                                "ADMIN"
+                            ]}
+                        >
+                            <PrivateSectorUpload />
+                        </ProtectedRoute>
+                    }
+                />
+
+
+                <Route
+                    path="/ica"
+                    element={<DashboardICA />}
+                />
+
+
+                <Route
+                    path="/user/importar-ica"
+                    element={
+                        <ProtectedRoute
+                            allowedRoles={[
+                                "ADMIN",
+                                "SUPERVISOR"
+                            ]}
+                        >
+                            <ImportarICA />
+                        </ProtectedRoute>
+                    }
+                />
+
+
+                <Route
+                    path="/forgot-password"
+                    element={
+                        <ForgotPasswordPage />
+                    }
+                />
+
+
+                <Route
+                    path="/reset-password"
+                    element={
+                        <ResetPasswordPage />
+                    }
+                />
+
+            </Routes>
+
+        </BrowserRouter>
+    );
 }
+
 
 export default App;

@@ -2,13 +2,18 @@ import {
     useState
 } from "react";
 
-
 import {
     createSupervisor
 } from "../../services/userService";
 
 
+function isActiveBranch(branch) {
+    return String(branch.status) === "1";
+}
+
+
 function CreateSupervisorForm({
+    branches = [],
     onSuccess,
     onCancel
 }) {
@@ -17,20 +22,26 @@ function CreateSupervisorForm({
         useState({
             names: "",
             surnames: "",
-            email: ""
+            email: "",
+            branchId: ""
         });
 
 
     const [loading, setLoading] =
         useState(false);
 
-
     const [error, setError] =
         useState("");
 
-
     const [success, setSuccess] =
         useState("");
+
+
+    const availableBranches =
+        branches.filter(
+            branch =>
+                isActiveBranch(branch)
+        );
 
 
     function handleChange(e) {
@@ -40,7 +51,6 @@ function CreateSupervisorForm({
             [e.target.name]:
                 e.target.value
         });
-
     }
 
 
@@ -73,6 +83,7 @@ function CreateSupervisorForm({
 
             const response =
                 await createSupervisor({
+
                     names:
                         form.names.trim(),
 
@@ -80,7 +91,13 @@ function CreateSupervisorForm({
                         form.surnames.trim(),
 
                     email:
-                        form.email.trim()
+                        form.email.trim(),
+
+                    branchId:
+                        form.branchId
+                            ? Number(form.branchId)
+                            : null
+
                 });
 
 
@@ -92,16 +109,14 @@ function CreateSupervisorForm({
             setForm({
                 names: "",
                 surnames: "",
-                email: ""
+                email: "",
+                branchId: ""
             });
 
 
             if (onSuccess) {
-
                 onSuccess();
-
             }
-
 
         } catch (error) {
 
@@ -115,9 +130,7 @@ function CreateSupervisorForm({
         } finally {
 
             setLoading(false);
-
         }
-
     }
 
 
@@ -163,11 +176,6 @@ function CreateSupervisorForm({
                 onSubmit={handleSubmit}
             >
 
-
-                {/* =========================
-                    NOMBRES
-                ========================= */}
-
                 <div className="create-field">
 
                     <label htmlFor="names">
@@ -186,10 +194,6 @@ function CreateSupervisorForm({
 
                 </div>
 
-
-                {/* =========================
-                    APELLIDOS
-                ========================= */}
 
                 <div className="create-field">
 
@@ -210,10 +214,6 @@ function CreateSupervisorForm({
                 </div>
 
 
-                {/* =========================
-                    CORREO
-                ========================= */}
-
                 <div className="create-field">
 
                     <label htmlFor="email">
@@ -233,46 +233,60 @@ function CreateSupervisorForm({
                 </div>
 
 
-                {/* =========================
-                    INFORMACION
-                ========================= */}
+                <div className="create-field">
 
-                <div className="create-info">
-                    La sede del supervisor se puede
-                    asignar posteriormente desde la
-                    gestión de sedes.
+                    <label htmlFor="branchId">
+                        Sede
+                    </label>
+
+                    <select
+                        id="branchId"
+                        name="branchId"
+                        value={form.branchId}
+                        onChange={handleChange}
+                        disabled={loading}
+                    >
+
+                        <option value="">
+                            Sin sede
+                        </option>
+
+                        {availableBranches.map(
+                            branch => (
+                                <option
+                                    key={branch.id}
+                                    value={branch.id}
+                                >
+                                    {branch.name} — {branch.campus}
+                                </option>
+                            )
+                        )}
+
+                    </select>
+
                 </div>
 
 
-                {/* =========================
-                    ERROR
-                ========================= */}
+                <div className="create-info">
+                    La sede se guarda directamente
+                    en branchId del supervisor.
+                    Puedes cambiarla posteriormente.
+                </div>
+
 
                 {error && (
-
                     <div className="create-error">
                         {error}
                     </div>
-
                 )}
 
 
-                {/* =========================
-                    EXITO
-                ========================= */}
-
                 {success && (
-
                     <div className="create-success">
                         {success}
                     </div>
-
                 )}
 
-
-                {/* =========================
-                    BOTONES
-                ========================= */}
 
                 <div className="create-actions">
 
@@ -299,13 +313,10 @@ function CreateSupervisorForm({
 
                 </div>
 
-
             </form>
 
         </section>
-
     );
-
 }
 
 
