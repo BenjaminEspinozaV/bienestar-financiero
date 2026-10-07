@@ -2,36 +2,14 @@ import API_URL from "./api";
 
 
 export async function getEvents() {
-
-    const token =
-        localStorage.getItem("token");
-
-
-    const response =
-        await fetch(
-            `${API_URL}/events`,
-            {
-                headers: {
-                    Authorization:
-                        `Bearer ${token}`
-                }
-            }
-        );
-
+    const response = await fetch(`${API_URL}/events`);
 
     if (!response.ok) {
-
-        const result =
-            await response.json()
-                .catch(() => ({}));
-
+        const result = await response.json().catch(() => ({}));
         throw new Error(
-            result.message ||
-            "Error al obtener eventos"
+            result.message || "Error al obtener eventos"
         );
-
     }
-
 
     return await response.json();
 }
@@ -42,6 +20,47 @@ export async function createEvent(data) {
     const token =
         localStorage.getItem("token");
 
+    const formData =
+        new FormData();
+
+    formData.append(
+        "title",
+        data.title
+    );
+
+    formData.append(
+        "date",
+        data.date
+    );
+
+    formData.append(
+        "modality",
+        data.modality
+    );
+
+    formData.append(
+        "location",
+        data.location
+    );
+
+    formData.append(
+        "URL",
+        data.URL || ""
+    );
+
+    formData.append(
+        "description",
+        data.description || ""
+    );
+
+    if (data.imageFile) {
+
+        formData.append(
+            "image",
+            data.imageFile
+        );
+
+    }
 
     const response =
         await fetch(
@@ -50,44 +69,16 @@ export async function createEvent(data) {
                 method: "POST",
 
                 headers: {
-                    "Content-Type":
-                        "application/json",
-
                     Authorization:
                         `Bearer ${token}`
                 },
 
-                body: JSON.stringify({
-
-                    title:
-                        data.title,
-
-                    date:
-                        data.date,
-
-                    modality:
-                        data.modality,
-
-                    location:
-                        data.location,
-
-                    URL:
-                        data.URL,
-
-                    description:
-                        data.description,
-
-                    file_id:
-                        data.file_id || null
-
-                })
+                body: formData
             }
         );
 
-
     const result =
         await response.json();
-
 
     if (!response.ok) {
 
@@ -98,19 +89,65 @@ export async function createEvent(data) {
 
     }
 
-
     return result;
 }
 
 
-export async function updateEvent(
-    id,
-    data
-) {
+export async function updateEvent(id, data) {
 
     const token =
         localStorage.getItem("token");
 
+    const formData =
+        new FormData();
+
+    formData.append(
+        "title",
+        data.title
+    );
+
+    formData.append(
+        "date",
+        data.date
+    );
+
+    formData.append(
+        "modality",
+        data.modality
+    );
+
+    formData.append(
+        "location",
+        data.location
+    );
+
+    formData.append(
+        "URL",
+        data.URL || ""
+    );
+
+    formData.append(
+        "description",
+        data.description || ""
+    );
+
+    if (data.imageFile) {
+
+        formData.append(
+            "image",
+            data.imageFile
+        );
+
+    }
+
+    if (data.removeImage) {
+
+        formData.append(
+            "removeImage",
+            "true"
+        );
+
+    }
 
     const response =
         await fetch(
@@ -119,44 +156,16 @@ export async function updateEvent(
                 method: "PUT",
 
                 headers: {
-                    "Content-Type":
-                        "application/json",
-
                     Authorization:
                         `Bearer ${token}`
                 },
 
-                body: JSON.stringify({
-
-                    title:
-                        data.title,
-
-                    date:
-                        data.date,
-
-                    modality:
-                        data.modality,
-
-                    location:
-                        data.location,
-
-                    URL:
-                        data.URL,
-
-                    description:
-                        data.description,
-
-                    file_id:
-                        data.file_id || null
-
-                })
+                body: formData
             }
         );
 
-
     const result =
         await response.json();
-
 
     if (!response.ok) {
 
@@ -166,7 +175,6 @@ export async function updateEvent(
         );
 
     }
-
 
     return result;
 }

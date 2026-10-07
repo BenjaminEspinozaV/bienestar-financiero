@@ -69,6 +69,10 @@ function Header() {
                         Metodología
                     </NavLink>
 
+                    <NavLink to="/events">
+                        Eventos
+                    </NavLink>
+
                     <NavLink to="/publications">
                         Publicaciones
                     </NavLink>
