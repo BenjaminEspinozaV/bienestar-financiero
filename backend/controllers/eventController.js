@@ -62,6 +62,18 @@ const createEvent = async (req, res) => {
             });
         }
 
+        let fileId = null;
+
+        if (req.file) {
+
+            fileId = await Event.createFile({
+                URL: req.file.path,
+                name: req.file.originalname,
+                type: "IMAGE"
+            });
+
+        }
+
         const eventId = await Event.createEvent({
             title,
             date,
@@ -70,7 +82,7 @@ const createEvent = async (req, res) => {
             URL,
             description,
             createdBy,
-            file_id
+            file_id: fileId
         });
 
         const newEvent = await Event.getEventById(eventId);
@@ -86,8 +98,11 @@ const createEvent = async (req, res) => {
 };
 
 const updateEvent = async (req, res) => {
+
     try {
-        const { id } = req.params;
+
+        const { id } =
+            req.params;
 
         const {
             title,
@@ -96,60 +111,152 @@ const updateEvent = async (req, res) => {
             location,
             URL,
             description,
-            file_id
+            removeImage
         } = req.body;
 
-        if (!title || !date || !modality || !location) {
+        if (
+            !title ||
+            !date ||
+            !modality ||
+            !location
+        ) {
+
             return res.status(400).json({
-                message: "Título, fecha, modalidad y lugar son obligatorios"
+                message:
+                    "Título, fecha, modalidad y lugar son obligatorios"
             });
+
         }
 
-        const affectedRows = await Event.updateEvent(id, {
-            title,
-            date,
-            modality,
-            location,
-            URL,
-            description,
-            file_id
-        });
+        const currentEvent =
+            await Event.getEventById(id);
+
+        
+
+        if (!currentEvent) {
+
+            return res.status(404).json({
+                message:
+                    "Evento no encontrado"
+            });
+
+        }
+
+        const oldFileId = currentEvent.file_id;
+
+        let fileId =
+            currentEvent.file_id;
+
+        if (req.file) {
+
+            fileId =
+                await Event.createFile({
+                    URL: req.file.path,
+                    name:
+                        req.file.originalname,
+                    type: "IMAGE"
+                });
+
+        }
+        else if (
+            removeImage === "true"
+        ) {
+
+            fileId = null;
+
+        }
+
+        const affectedRows =
+            await Event.updateEvent(
+                id,
+                {
+                    title,
+                    date,
+                    modality,
+                    location,
+                    URL,
+                    description,
+                    file_id: fileId
+                }
+            );
 
         if (!affectedRows) {
+
             return res.status(404).json({
-                message: "Evento no encontrado"
+                message:
+                    "Evento no encontrado"
             });
+
         }
 
-        const updatedEvent = await Event.getEventById(id);
+        const updatedEvent =
+            await Event.getEventById(id);
+
+        if (
+            oldFileId &&
+            (req.file || removeImage === "true")
+        ) {
+            await Event.deleteFileIfUnused(oldFileId);
+        }
 
         res.json(updatedEvent);
+
     } catch (error) {
-        console.error("Error al actualizar evento:", error);
+
+        console.error(
+            "Error al actualizar evento:",
+            error
+        );
 
         res.status(500).json({
-            message: "No se pudo actualizar el evento"
+            message:
+                "No se pudo actualizar el evento"
         });
+
     }
+
 };
 
 const deleteEvent = async (req, res) => {
     try {
+
         const { id } = req.params;
 
-        const affectedRows = await Event.deleteEvent(id);
+        const currentEvent =
+            await Event.getEventById(id);
+
+        if (!currentEvent) {
+            return res.status(404).json({
+                message: "Evento no encontrado"
+            });
+        }
+
+        const fileId =
+            currentEvent.file_id;
+
+        const affectedRows =
+            await Event.deleteEvent(id);
 
         if (!affectedRows) {
             return res.status(404).json({
                 message: "Evento no encontrado"
             });
+        }
+
+        if (fileId) {
+            await Event.deleteFileIfUnused(fileId);
         }
 
         res.json({
             message: "Evento eliminado correctamente"
         });
+
     } catch (error) {
-        console.error("Error al eliminar evento:", error);
+
+        console.error(
+            "Error al eliminar evento:",
+            error
+        );
 
         res.status(500).json({
             message: "No se pudo eliminar el evento"
