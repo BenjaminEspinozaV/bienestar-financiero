@@ -47,17 +47,23 @@ async function getPerfilPorComuna() {
             i.knowledge,
             i.usage,
             i.education,
-            i.foresight
+            i.foresight,
+            g.icaMen,
+            g.icaWomen
         FROM icadata i
         INNER JOIN commune c
             ON c.id = i.Commune_id
+        LEFT JOIN icagender g
+            ON g.Commune_id = i.Commune_id
+            AND g.quarter = i.quarter
         ORDER BY c.name
     `);
 
   return rows;
 }
-async function getRanking() {
-  const [rows] = await db.query(`
+async function getRanking(quarter) {
+  const [rows] = await db.query(
+    `
         SELECT
             c.name,
             ROUND(
@@ -72,8 +78,11 @@ async function getRanking() {
         FROM icadata i
         INNER JOIN commune c
             ON c.id = i.Commune_id
+        WHERE i.quarter = ?
         ORDER BY ica DESC
-    `);
+    `,
+    [quarter],
+  );
 
   return rows;
 }
