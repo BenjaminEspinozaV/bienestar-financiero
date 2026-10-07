@@ -196,8 +196,17 @@ function UserDashboard() {
           return;
         }
 
-        localStorage.setItem("user", JSON.stringify(user));
-        setCurrentUser(user);
+        const usuarioActual = JSON.parse(localStorage.getItem("user"));
+
+        if (
+          !usuarioActual ||
+          usuarioActual.id !== user.id ||
+          usuarioActual.branchId !== user.branchId ||
+          usuarioActual.role !== user.role
+        ) {
+          localStorage.setItem("user", JSON.stringify(user));
+          setCurrentUser(user);
+        }
       } catch (error) {
         console.error("Error actualizando sesión:", error);
       }
@@ -660,8 +669,6 @@ function UserDashboard() {
                   </button>
                 )}
               </div>
-
-              {isAdmin && activeTab === "ica" && <ImportarICA />}
 
               {isAdmin && activeTab === "private-sector" && (
                 <PrivateSectorUpload />
