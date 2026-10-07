@@ -264,3 +264,481 @@
 
     text-align: center;
 }
+
+/* ==========================================
+   REGISTRO MANUAL ICA
+   ========================================== */
+
+.manual-card {
+  background: #0d1226;
+  border: 1px solid #202943;
+  border-radius: 7px;
+  padding: 16px;
+  margin-top: 12px;
+}
+
+.manual-card h3 {
+  margin: 0 0 16px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+
+/* DATOS GENERALES */
+
+.manual-general {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 14px;
+}
+
+.manual-general .upload-field {
+  margin: 0;
+}
+
+.manual-general input,
+.manual-general select {
+  width: 100%;
+  height: 26px;
+  box-sizing: border-box;
+
+  background: #050713;
+  border: 1px solid #252d46;
+  border-radius: 4px;
+
+  color: #ffffff;
+
+  padding: 0 9px;
+
+  font-size: 10px;
+  outline: none;
+}
+
+.manual-general input:focus,
+.manual-general select:focus {
+  border-color: #20bfe7;
+}
+
+
+/* TABLA */
+
+.comunas-table {
+  width: 100%;
+}
+
+.comunas-header {
+  display: grid;
+
+  grid-template-columns:
+    1.35fr
+    1fr
+    1fr
+    1fr
+    1fr
+    1fr
+    1fr
+    45px;
+
+  gap: 10px;
+
+  padding: 0 0 7px 0;
+
+  border-bottom: 1px solid #252d46;
+}
+
+.comunas-header span {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #5f8db5;
+  font-weight: 700;
+}
+
+
+.comuna-row {
+  display: grid;
+
+  grid-template-columns:
+    1.35fr
+    1fr
+    1fr
+    1fr
+    1fr
+    1fr
+    1fr
+    45px;
+
+  gap: 10px;
+
+  align-items: center;
+
+  min-height: 38px;
+
+  border-bottom: 1px solid #1d243a;
+}
+
+
+.comuna-row input {
+  width: 100%;
+  height: 22px;
+  box-sizing: border-box;
+
+  background: #050713;
+  border: 1px solid #252d46;
+  border-radius: 2px;
+
+  color: #ffffff;
+
+  padding: 0 7px;
+
+  font-size: 9px;
+
+  outline: none;
+}
+
+
+.comuna-row input:focus {
+  border-color: #20bfe7;
+}
+
+
+/* ELIMINAR */
+
+.delete-comuna {
+  border: none;
+  background: transparent;
+
+  color: #d8495b;
+
+  cursor: pointer;
+
+  font-size: 11px;
+
+  padding: 4px;
+}
+
+.delete-comuna:hover {
+  color: #ff5c70;
+}
+
+
+/* AGREGAR COMUNA */
+
+.add-comuna {
+  margin-top: 10px;
+
+  background: transparent;
+  border: none;
+
+  color: #1fbce5;
+
+  font-size: 10px;
+
+  cursor: pointer;
+
+  padding: 2px 0;
+}
+
+.add-comuna:hover {
+  color: #5ddcff;
+}
+
+
+/* CARGANDO */
+
+.manual-loading {
+  color: #7b91ad;
+  font-size: 10px;
+  padding: 15px 0;
+}
+
+
+/* VISTA PREVIA */
+
+.preview-card {
+  margin-top: 14px;
+}
+
+.preview-grid {
+  display: grid;
+
+  grid-template-columns:
+    1fr
+    1fr
+    1fr
+    1fr;
+
+  gap: 30px;
+}
+
+.preview-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.preview-grid span {
+  font-size: 7px;
+  letter-spacing: 0.7px;
+  color: #6d88a8;
+}
+
+.preview-grid strong {
+  font-size: 11px;
+  color: #ffffff;
+}
+
+.preview-blue {
+  color: #17c7ef !important;
+}
+
+.preview-green {
+  color: #62db74 !important;
+}
+
+.preview-yellow {
+  color: #ffc928 !important;
+}
+
+.manual-actions {
+  display: flex;
+
+  gap: 8px;
+
+  margin-top: 14px;
+}
+
+/* ============================= */
+/* HISTORIAL DE CARGAS            */
+/* ============================= */
+
+.historial-section {
+  width: 100%;
+  margin-top: 32px;
+}
+
+.historial-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 26px;
+}
+
+.historial-header h2 {
+  margin: 0;
+  color: #f4f7ff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.historial-count {
+  margin-top: 8px;
+  color: #91a0bd;
+  font-family: "Courier New", monospace;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+
+/* LISTA */
+
+.historial-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+
+/* TARJETA */
+
+.historial-card {
+  width: 100%;
+  min-height: 115px;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 22px 26px;
+
+  background: #0d1121;
+  border: 1px solid #252c42;
+  border-radius: 16px;
+
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.historial-card:hover {
+  background: #101527;
+  border-color: #303950;
+}
+
+
+/* INFORMACIÓN */
+
+.historial-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  min-width: 0;
+}
+
+
+/* COCHABAMBA + FECHA */
+
+.historial-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  margin-bottom: 7px;
+}
+
+.historial-sede {
+  color: #12c8ff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.historial-separator {
+  color: #8794af;
+  font-size: 17px;
+}
+
+.historial-date {
+  color: #a4afc5;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+}
+
+
+/* NOMBRE DEL ARCHIVO */
+
+.historial-file {
+  margin: 0 0 6px 0;
+
+  color: #9db0d0;
+
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+
+/* USUARIO / INFORMACIÓN */
+
+.historial-user {
+  margin: 0;
+
+  color: #9eacc6;
+
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+
+/* ACCIONES */
+
+.historial-actions-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+
+  flex-shrink: 0;
+}
+
+
+/* OK */
+
+.historial-ok {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 43px;
+  height: 31px;
+
+  padding: 0 11px;
+
+  box-sizing: border-box;
+
+  color: #00e6a8;
+
+  border: 1px solid #087e68;
+  border-radius: 18px;
+
+  background: rgba(0, 230, 168, 0.03);
+
+  font-family: "Courier New", monospace;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+
+/* VER DETALLES */
+
+.historial-link {
+  padding: 0;
+
+  border: none;
+  background: transparent;
+
+  color: #00c9ff;
+
+  font-size: 15px;
+  font-weight: 500;
+
+  cursor: pointer;
+
+  transition: color 0.2s ease;
+}
+
+.historial-link:hover {
+  color: #5bdcff;
+}
+
+
+/* SIN HISTORIAL */
+
+.historial-empty {
+  width: 100%;
+  box-sizing: border-box;
+
+  padding: 35px 20px;
+
+  color: #8996b1;
+
+  background: #0d1121;
+  border: 1px solid #252c42;
+  border-radius: 16px;
+
+  text-align: center;
+  font-size: 15px;
+}
+
+
+@media (max-width: 700px) {
+  .historial-card {
+    align-items: flex-start;
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .historial-actions-card {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  .historial-sede,
+  .historial-date,
+  .historial-file {
+    font-size: 14px;
+  }
+}
