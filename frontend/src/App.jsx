@@ -36,6 +36,9 @@ import DashboardICA
 import ImportarICA
     from "./pages/User/ImportarICA";
 
+import DatosAbiertos
+    from "./pages/DatosAbiertos/DatosAbiertos";
+
 import ForgotPasswordPage
     from "./pages/Login/ForgotPasswordPage";
 
@@ -44,7 +47,6 @@ import ResetPasswordPage
 
 import ProtectedRoute
     from "./components/ProtectedRoute";
-
 
 function App() {
 
@@ -69,18 +71,21 @@ function App() {
     path="/events"
     element={<Events />}
  />
+<Route
+    path="/datos-abiertos"
+    element={<DatosAbiertos />}
+/>
 
-                <Route
-                    path="/methodology"
-                    element={<Methodology />}
-                />
+<Route
+    path="/methodology"
+    element={<Methodology />}
+/>
 
 
-                <Route
-                    path="/about"
-                    element={<About />}
-                />
-
+<Route
+    path="/about"
+    element={<About />}
+/>
 
                 <Route
                     path="/user-dashboard"

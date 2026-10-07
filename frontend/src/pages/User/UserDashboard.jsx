@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
 /*
@@ -48,6 +48,7 @@ import {
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import ImportarICA from "./ImportarICA";
+import PrivateSectorUpload from "../PrivateSectorUpload/PrivateSectorUpload";
 
 import "./dashboard.css";
 
@@ -209,7 +210,6 @@ function UserDashboard() {
       window.removeEventListener("focus", refreshCurrentUser);
     };
   }, [navigate]);
-
   /*
    * =========================================
    * CARGAR DATOS ADMIN
@@ -234,16 +234,60 @@ function UserDashboard() {
         setBranches(branchesData);
       } catch (error) {
         console.error(error);
-        setError(
-          error.message ||
-            "No se pudieron cargar los datos del administrador."
-        );
+
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar los datos del administrador.";
+
+        if (/token requerido|token inválido|token expirado/i.test(message)) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
+          navigate("/login", { replace: true });
+          return;
+        }
+
+        setError(message);
       } finally {
         setLoading(false);
       }
     }
 
     loadAdminData();
+  }, [currentUser, isAdmin, navigate, refreshData]);
+
+  /*
+   * =========================================
+   * SUPERVISORES
+   * =========================================
+   */
+  const supervisors = useMemo(() => {
+    return users.filter(
+      (user) => String(user.role).toUpperCase() === "SUPERVISOR"
+    );
+  }, [users]);
+
+  /*
+   * =========================================
+   * SEDES DE CADA SUPERVISOR
+   * =========================================
+   */
+  const supervisorsWithBranches = useMemo(() => {
+    return supervisors.map((supervisor) => {
+      const assignedBranches = branches.filter(
+        (branch) => Number(branch.managedBy) === Number(supervisor.id)
+      );
+
+      return {
+        ...supervisor,
+        branches: assignedBranches,
+      };
+    });
+  }, [supervisors, branches]);
+
+  // =================================
+  // ESTADÍSTICAS
+  // =================================
   }, [currentUser, isAdmin, refreshData]);
 
   /*
@@ -557,7 +601,7 @@ function UserDashboard() {
                       : "Panel del Encuestador"}
                   </h1>
 
-                  <p>
+                                    <p>
                     {isAdmin
                       ? "Gestiona los supervisores y las sedes del sistema."
                       : isSupervisor
@@ -570,6 +614,14 @@ function UserDashboard() {
                   <button
                     className="open-data-button"
                     type="button"
+                    onClick={() => navigate("/datos-abiertos")}
+                  >
+                    Ver módulo Datos Abiertos ↗
+                  </button>
+
+                  <button
+                    className="open-data-button"
+                    type="button"
                     onClick={() => setActiveTab("perfil")}
                   >
                     Perfil
@@ -577,9 +629,119 @@ function UserDashboard() {
                 </div>
               </section>
 
-              {/* =================================
+              <div className="dashboard-tabs">
+                {isAdmin && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "supervisores" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("supervisores")}
+                  >
+                    ♙ Supervisores de sede
+                  </button>
+                )}
+
+                <button
+                  className={`dashboard-tab ${
+                    activeTab === "eventos" ? "active" : ""
+                  }`}
+                  type="button"
+                  onClick={() => setActiveTab("eventos")}
+                >
+                  □ Eventos
+                </button>
+
+                <button
+                  className={`dashboard-tab ${
+                    activeTab === "ica" ? "active" : ""
+                  }`}
+                  type="button"
+                  onClick={() => setActiveTab("ica")}
+                >
+                  ▤ Cargar datos ICA
+                </button>
+
+                {isAdmin && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "private-sector" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("private-sector")}
+                  >
+                    ║ Cargar datos Sector Privado
+                  </button>
+                )}
+              </div>
+
+              {/* =========================
+                  ADMIN
+              ========================= */}
+
+              {isAdmin && activeTab === "supervisores" && (
+                <>
+                  <section className="stats-grid">
+                    <StatCard
+                      title="TOTAL SUPERVISORES"
+                      value={total}
+                    />
+
+                    <StatCard
+                      title="ACTIVOS"
+                      value={active}
+                      variant="green"
+                    />
+
+                    <StatCard
+                      title="INACTIVOS"
+                      value={inactive}
+                      variant="yellow"
+                    />
+
+                    <StatCard
+                      title="SEDES CUBIERTAS"
+                      value={coveredBranches}
+                      variant="cyan"
+                    />
+                  </section>
+
+                  <div className="admin-actions">
+                    <button
+                      className="new-admin-button"
+                      type="button"
+                      onClick={() => setShowCreateForm(true)}
+                    >
+                      + Nuevo supervisor
+                    </button>
+                  </div>
+
+                  {showCreateForm && (
+                    <CreateSupervisorForm
+                      onCancel={() => setShowCreateForm(false)}
+                      onSuccess={handleSupervisorCreated}
+                    />
+                  )}
+
+                  <AdminTable
+                    supervisors={supervisorsWithBranches}
+                    onStatusChange={handleStatusChange}
+                  />
+                </>
+              )}
+
+              {isAdmin && activeTab === "ica" && (
+                <ImportarICA />
+              )}
+
+              {isAdmin && activeTab === "private-sector" && (
+                <PrivateSectorUpload />
+              )}
+
+              {/* =========================
                   SUPERVISOR SIN SEDE
-              ================================= */}
+              ========================= */}
+
               {isSupervisor && !hasBranch && (
                 <section className="supervisor-welcome">
                   <div className="supervisor-welcome-card">
@@ -587,7 +749,9 @@ function UserDashboard() {
                       ACCESO SUPERVISOR
                     </span>
 
-                    <h2>Bienvenido, {currentUser.names}</h2>
+                    <h2>
+                      Bienvenido, {currentUser?.names}
+                    </h2>
 
                     <p>No tienes asignada ninguna sede.</p>
 
@@ -595,6 +759,29 @@ function UserDashboard() {
                       El administrador debe asignarte una sede antes de
                       habilitar los módulos de encuestadores, eventos y carga
                       ICA.
+                    </p>
+                  </div>
+                </section>
+              )}
+
+              {/* =========================
+                  SUPERVISOR
+              ========================= */}
+
+              {isSupervisor && hasBranch && activeTab !== "eventos" && (
+                <section className="supervisor-welcome">
+                  <div className="supervisor-welcome-card">
+                    <span className="dashboard-eyebrow">
+                      ACCESO SUPERVISOR
+                    </span>
+
+                    <h2>
+                      Bienvenido, {currentUser?.names}
+                    </h2>
+
+                    <p>
+                      Gestiona los encuestadores y consulta los módulos
+                      disponibles para tu sede.
                     </p>
                   </div>
                 </section>

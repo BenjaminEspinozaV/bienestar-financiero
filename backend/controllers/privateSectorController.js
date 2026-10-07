@@ -6,6 +6,7 @@ require("../services/excelService");
 
 const csvService =
 require("../services/csvService");
+const XLSX = require("xlsx");
 
 function toNumber(value) {
 
@@ -46,8 +47,7 @@ function getPercentage(
 
 
 function groupMacroExpectations(
-    rows,
-    companyCount
+    rows
 ) {
 
     const result = {
@@ -70,13 +70,7 @@ function groupMacroExpectations(
             name: row.name,
 
             count:
-                toNumber(row.count),
-
-            percentage:
-                getPercentage(
-                    row.count,
-                    companyCount
-                )
+                toNumber(row.count)
         };
 
 
@@ -125,6 +119,16 @@ function groupMacroExpectations(
 
     });
 
+    Object.values(result).forEach((items) => {
+        const total = items.reduce(
+            (sum, item) => sum + item.count,
+            0
+        );
+
+        items.forEach((item) => {
+            item.percentage = getPercentage(item.count, total);
+        });
+    });
 
     return result;
 }
@@ -137,15 +141,7 @@ function getMainResponse(items) {
         ||
         items.length === 0
     ) {
-
-        return {
-
-            name: "Sin datos",
-
-            count: 0,
-
-            percentage: 0
-        };
+        return null;
     }
 
 
@@ -356,7 +352,8 @@ async function getDashboard(
         const [
             macroRows,
             barrierRows,
-            historyRows
+            historyRows,
+            previousSelected
 
         ] = await Promise.all([
 
@@ -371,7 +368,12 @@ async function getDashboard(
                 ),
 
             privateSectorModel
-                .getIceHistory()
+                .getIceHistory(),
+
+            privateSectorModel
+                .getPreviousPrivateSector(
+                    selected.semester
+                )
 
         ]);
 
@@ -414,8 +416,7 @@ async function getDashboard(
 
         const macro =
             groupMacroExpectations(
-                macroRows,
-                companyCount
+                macroRows
             );
 
 
@@ -442,6 +443,37 @@ async function getDashboard(
                 )
 
         };
+
+        let previousComparison = null;
+        if (previousSelected) {
+            const previousMacroRows =
+                await privateSectorModel.getMacroExpectations(
+                    previousSelected.id
+                );
+            const previousMacro =
+                groupMacroExpectations(previousMacroRows);
+            const previousCompanyCount =
+                toNumber(previousSelected.companyCount);
+
+            previousComparison = {
+                semester: previousSelected.semester,
+                ice: previousSelected.ICE === null
+                    || previousSelected.ICE === undefined
+                    ? null
+                    : toNumber(previousSelected.ICE),
+                investmentPercentage: previousCompanyCount > 0
+                    ? getPercentage(
+                        previousSelected.positiveCount,
+                        previousCompanyCount
+                    )
+                    : null,
+                macroSummary: {
+                    pib: getMainResponse(previousMacro.pib),
+                    inflation: getMainResponse(previousMacro.inflation),
+                    exchangeRate: getMainResponse(previousMacro.exchangeRate)
+                }
+            };
+        }
 
 
         /*
@@ -601,11 +633,12 @@ async function getDashboard(
 
             barriers,
 
-
             iceHistory,
 
 
-            comparison
+            comparison,
+
+            previousComparison
 
         });
 
@@ -638,158 +671,92 @@ async function createManual(
 
 
     try {
-
-
         const data = req.body;
+        const percentageFields = [
+            "favorable",
+            "neutral",
+            "desfavorable",
+            "pib",
+            "inflacion",
+            "tipoCambio",
+            "empleo"
+        ];
+        const percentages = {};
 
+        for (const field of percentageFields) {
+            const value = Number(data[field]);
+            if (
+                data[field] === undefined
+                || data[field] === ""
+                || !Number.isInteger(value)
+                || value < 0
+                || value > 100
+            ) {
+                const error = new Error(`${field} debe ser un número entero entre 0 y 100`);
+                error.statusCode = 400;
+                throw error;
+            }
+            percentages[field] = value;
+        }
 
+        if (!Array.isArray(data.barriers) || data.barriers.length !== 3
+            || data.barriers.some((barrier) => !barrier.name?.trim())) {
+            const error = new Error("Se deben ingresar las tres barreras al comercio");
+            error.statusCode = 400;
+            throw error;
+        }
 
-        const privateSectorId =
-            await privateSectorModel
-            .createPrivateSector({
+        const companyCount =
+            percentages.favorable
+            + percentages.neutral
+            + percentages.desfavorable;
 
-                semester:
-                data.semester,
+        if (companyCount === 0) {
+            const error = new Error("La suma de propensión a invertir debe ser mayor que cero");
+            error.statusCode = 400;
+            throw error;
+        }
 
+        const propensityScore = (
+            (percentages.favorable + percentages.neutral * 0.5)
+            / companyCount
+        ) * 100;
+        const macroScore = (
+            percentages.pib
+            + percentages.inflacion
+            + percentages.tipoCambio
+            + percentages.empleo
+        ) / 4;
+        const ice = Number(
+            ((propensityScore * 35 + macroScore * 40) / 75).toFixed(2)
+        );
 
-                companyCount:
-                data.companyCount,
-
-
-                ICE:
-                data.ICE,
-
-
-                positiveCount:
-                data.positiveCount,
-
-
-                uploadBy:
-                data.uploadBy
-
-            });
-
-
-
-
-        await privateSectorModel
-        .createMacroExpectation({
-
-            name:
-            "PIB",
-
-            count:
-            data.pib,
-
-            questionNumber:
-            1,
-
-            privateSectorId
-
+        const result = await privateSectorModel.mergeDataset({
+            semester: data.semester,
+            companyCount,
+            ICE: ice,
+            positiveCount: Math.round(
+                companyCount * percentages.favorable / 100
+            ),
+            uploadBy: req.user.id,
+            mode: data.mode,
+            macro: [
+                { name: "Favorable", count: percentages.favorable, questionNumber: 0 },
+                { name: "Neutral", count: percentages.neutral, questionNumber: 0 },
+                { name: "Desfavorable", count: percentages.desfavorable, questionNumber: 0 },
+                { name: "PIB", count: percentages.pib, questionNumber: 1 },
+                { name: "Inflación", count: percentages.inflacion, questionNumber: 2 },
+                { name: "Tipo de cambio", count: percentages.tipoCambio, questionNumber: 3 },
+                { name: "Empleo", count: percentages.empleo, questionNumber: 4 }
+            ],
+            barriers: data.barriers
         });
-
-
-
-
-
-        await privateSectorModel
-        .createMacroExpectation({
-
-            name:
-            "Inflación",
-
-            count:
-            data.inflacion,
-
-            questionNumber:
-            2,
-
-            privateSectorId
-
-        });
-
-
-
-
-
-
-        await privateSectorModel
-        .createMacroExpectation({
-
-            name:
-            "Tipo de cambio",
-
-            count:
-            data.tipoCambio,
-
-            questionNumber:
-            3,
-
-            privateSectorId
-
-        });
-
-
-
-
-
-
-
-        await privateSectorModel
-        .createEconomicBarrier({
-
-            name:
-            data.barrier1,
-
-            count:
-            1,
-
-            privateSectorId
-
-        });
-
-
-
-        await privateSectorModel
-        .createEconomicBarrier({
-
-            name:
-            data.barrier2,
-
-            count:
-            1,
-
-            privateSectorId
-
-        });
-
-
-
-        await privateSectorModel
-        .createEconomicBarrier({
-
-            name:
-            data.barrier3,
-
-            count:
-            1,
-
-            privateSectorId
-
-        });
-
-
-
-
 
         res.json({
-
-            message:
-            "Datos guardados correctamente",
-
-            id:
-            privateSectorId
-
+            message: result.mode === "replace"
+                ? `Datos de ${result.semester} reemplazados correctamente`
+                : `Datos de ${result.semester} complementados correctamente`,
+            id: result.id
         });
 
 
@@ -802,11 +769,8 @@ async function createManual(
         console.log(error);
 
 
-        res.status(500).json({
-
-            message:
-            "Error al guardar información"
-
+        res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : "Error al guardar información"
         });
 
 
@@ -832,20 +796,6 @@ async function uploadExcel(req,res){
 
         }
 
-        const fileId =
-        await privateSectorModel.createFile({
-
-            URL:
-            req.file.path,
-
-            name:
-            req.file.originalname,
-
-            type:
-            "EXCEL"
-
-        });
-
         const excelData =
         excelService.processExcel(
             req.file.path
@@ -859,109 +809,28 @@ async function uploadExcel(req,res){
 
 
 
-        const privateSectorId =
-        await privateSectorModel.createPrivateSector({
-
-            semester:
-            "S2 2026",
-
-
-            companyCount:
-            41,
-
-
-            ICE:
-            60,
-
-
-            positiveCount:
-            excelData.positiveCount,
-
-
-            uploadBy:
-            5,
-
-            file_id:fileId
-
+        const result = await privateSectorModel.mergeDataset({
+            semester: req.body.semester,
+            companyCount: excelData.companyCount,
+            ICE: 60,
+            positiveCount: excelData.positiveCount,
+            uploadBy: req.user.id,
+            mode: req.body.mode,
+            file: {
+                URL: req.file.path,
+                name: req.file.originalname,
+                type: "EXCEL"
+            },
+            macro: excelData.macro,
+            barriers: Object.entries(excelData.barriers)
+                .map(([name, count]) => ({ name, count }))
         });
 
-
-
-
-
-        // GUARDAR EXPECTATIVAS MACRO
-
-
-        for(
-            const item of excelData.macro
-        ){
-
-
-            await privateSectorModel
-            .createMacroExpectation({
-
-                name:
-                item.name,
-
-
-                count:
-                item.count,
-
-
-                questionNumber:
-                item.questionNumber,
-
-
-                privateSectorId
-
-            });
-
-
-        }
-
-
-
-
-
-        // GUARDAR BARRERAS
-
-
-        for(
-            const barrier in excelData.barriers
-        ){
-
-
-            await privateSectorModel
-            .createEconomicBarrier({
-
-                name:
-                barrier,
-
-
-                count:
-                excelData.barriers[barrier],
-
-
-                privateSectorId
-
-            });
-
-
-        }
-
-
-
-
-
         res.json({
-
-            message:
-            "Excel cargado correctamente",
-
-
-            id:
-            privateSectorId
-
+            message: result.mode === "replace"
+                ? `Datos de ${result.semester} reemplazados correctamente`
+                : `Datos de ${result.semester} complementados correctamente`,
+            id: result.id
         });
 
 
@@ -975,11 +844,8 @@ async function uploadExcel(req,res){
         console.log(error);
 
 
-        res.status(500).json({
-
-            message:
-            "Error cargando Excel"
-
+        res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : "Error cargando Excel"
         });
 
 
@@ -1005,109 +871,52 @@ async function uploadCSV(req,res){
 
         }
 
-        const fileId =
-
-        await privateSectorModel.createFile({
-
-            URL:
-            req.file.path,
-
-            name:
-            req.file.originalname,
-
-            type:
-            "CSV"
-
-        });
-
-
         const rows =
         await csvService.readCSV(
             req.file.path
         );
 
+        const macro = rows
+            .filter((row) => row.tipo === "macro")
+            .map((row) => ({
+                name: row.nombre,
+                count: Number(row.cantidad),
+                questionNumber: Number(row.pregunta)
+            }));
+        const barriers = rows
+            .filter((row) => row.tipo === "barrier")
+            .map((row) => ({
+                name: row.nombre,
+                count: Number(row.cantidad)
+            }));
+        const questionTotals = macro.reduce((totals, item) => {
+            totals[item.questionNumber] =
+                (totals[item.questionNumber] || 0) + item.count;
+            return totals;
+        }, {});
+        const companyCount = Math.max(0, ...Object.values(questionTotals));
 
-
-        console.log(rows);
-
-
-
-        let privateSectorId =
-
-        await privateSectorModel.createPrivateSector({
-
-            semester:"S2 2026",
-
-            companyCount:41,
-
-            ICE:60,
-
-            positiveCount:0,
-
-            uploadBy:5
-
+        const result = await privateSectorModel.mergeDataset({
+            semester: req.body.semester,
+            companyCount,
+            ICE: 60,
+            positiveCount: 0,
+            uploadBy: req.user.id,
+            mode: req.body.mode,
+            file: {
+                URL: req.file.path,
+                name: req.file.originalname,
+                type: "CSV"
+            },
+            macro,
+            barriers
         });
 
-
-
-
-
-        for(const row of rows){
-
-
-            if(row.tipo === "macro"){
-
-
-                await privateSectorModel
-                .createMacroExpectation({
-
-                    name:row.nombre,
-
-                    count:Number(row.cantidad),
-
-                    questionNumber:
-                    Number(row.pregunta),
-
-                    privateSectorId
-
-                });
-
-
-            }
-
-
-
-            if(row.tipo === "barrier"){
-
-
-                await privateSectorModel
-                .createEconomicBarrier({
-
-                    name:row.nombre,
-
-                    count:Number(row.cantidad),
-
-                    privateSectorId
-
-                });
-
-
-            }
-
-
-        }
-
-
-
-
         res.json({
-
-            message:
-            "CSV cargado correctamente",
-
-            id:
-            privateSectorId
-
+            message: result.mode === "replace"
+                ? `Datos de ${result.semester} reemplazados correctamente`
+                : `Datos de ${result.semester} complementados correctamente`,
+            id: result.id
         });
 
 
@@ -1120,17 +929,57 @@ async function uploadCSV(req,res){
         console.log(error);
 
 
-        res.status(500).json({
-
-            message:
-            "Error cargando CSV"
-
+        res.status(error.statusCode || 500).json({
+            message: error.statusCode ? error.message : "Error cargando CSV"
         });
 
 
     }
 
 
+}
+
+function downloadTemplate(req, res) {
+    const workbook = XLSX.utils.book_new();
+    const sheets = [
+        {
+            name: "Expectativas",
+            headers: ["PIB", "Inflación", "Tipo de cambio"],
+            sample: ["Aumentará", "Se mantendrá estable", "Depreciación"]
+        },
+        {
+            name: "Inversión",
+            headers: ["Propensión a invertir"],
+            sample: ["Sí"]
+        },
+        {
+            name: "Barreras",
+            headers: ["Barrera 1", "Barrera 2", "Barrera 3"],
+            sample: ["Logística", "Financiamiento", "Certificaciones"]
+        }
+    ];
+
+    for (const sheet of sheets) {
+        XLSX.utils.book_append_sheet(
+            workbook,
+            XLSX.utils.aoa_to_sheet([sheet.headers, sheet.sample]),
+            sheet.name
+        );
+    }
+
+    const buffer = XLSX.write(workbook, {
+        type: "buffer",
+        bookType: "xlsx"
+    });
+    res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    res.setHeader(
+        "Content-Disposition",
+        'attachment; filename="Plantilla Sector Privado.xlsx"'
+    );
+    return res.send(buffer);
 }
 
 async function getHistory(req,res){
@@ -1163,5 +1012,6 @@ module.exports = {
     createManual,
     uploadExcel,
     uploadCSV,
+    downloadTemplate,
     getHistory
 };

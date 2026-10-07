@@ -1,235 +1,159 @@
 const XLSX = require("xlsx");
+const { normalizeText, normalizeObjectValues } = require("../utils/encoding");
 
+function normalizeForComparison(value) {
+    return String(value ?? "")
+        .trim()
+        .normalize("NFC")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+}
 
+function investmentColumnError() {
+    const error = new Error(
+        "No se pudo identificar la columna de Propensión a Invertir."
+    );
+    error.statusCode = 400;
+    return error;
+}
 
-function readExcel(filePath){
-
-
-    const workbook =
-    XLSX.readFile(filePath);
-
-
-
-    const sheets =
-    workbook.SheetNames;
-
-
+function readExcel(filePath) {
+    const workbook = XLSX.readFile(filePath, { type: "file" });
+    const sheets = workbook.SheetNames;
 
     console.log("Hojas encontradas:");
     console.log(sheets);
 
+    const expectationsSheet = workbook.Sheets[sheets[0]];
+    const barriersSheet = workbook.Sheets[sheets[2]];
+    const investmentSheetName = sheets.find((name) => (
+        normalizeForComparison(name).includes("propension a invertir")
+    ));
 
+    if (!investmentSheetName) {
+        throw investmentColumnError();
+    }
 
-    const expectationsSheet =
-    workbook.Sheets[sheets[0]];
+    const investmentSheet = workbook.Sheets[investmentSheetName];
 
+    const expectations = XLSX.utils.sheet_to_json(expectationsSheet, {
+        raw: false,
+        defval: ""
+    }).map((row) => normalizeObjectValues(row));
 
+    const investment = XLSX.utils.sheet_to_json(investmentSheet, {
+        raw: false,
+        defval: ""
+    }).map((row) => normalizeObjectValues(row));
+    const investmentColumns = Object.keys(investment[0] || {}).filter((column) => {
+        const normalizedColumn = normalizeForComparison(column);
+        return (
+            normalizedColumn.includes("invert")
+            || normalizedColumn.includes("inversion")
+        )
+            && (
+                normalizedColumn.includes("planea")
+                || normalizedColumn.includes("intencion")
+            );
+    });
 
-    const investmentSheet =
-    workbook.Sheets[sheets[1]];
+    if (investmentColumns.length !== 1) {
+        throw investmentColumnError();
+    }
 
-
-
-    const barriersSheet =
-    workbook.Sheets[sheets[2]];
-
-
-
-
-
-    const expectations =
-    XLSX.utils.sheet_to_json(
-        expectationsSheet
-    );
-
-
-
-    const investment =
-    XLSX.utils.sheet_to_json(
-        investmentSheet
-    );
-
-
-
-    const barriers =
-    XLSX.utils.sheet_to_json(
-        barriersSheet
-    );
-
-
-
-
+    const barriers = XLSX.utils.sheet_to_json(barriersSheet, {
+        raw: false,
+        defval: ""
+    }).map((row) => normalizeObjectValues(row));
 
     return {
-
         expectations,
-
         investment,
-
+        investmentColumn: investmentColumns[0],
         barriers
-
     };
-
-
 }
 
-function processExcel(filePath){
-
-
+function processExcel(filePath) {
     const data = readExcel(filePath);
 
-
-
-    // ===== INVERSION =====
-
     let positiveCount = 0;
+    let negativeCount = 0;
 
+    data.investment.forEach((row) => {
+        const value = normalizeForComparison(row[data.investmentColumn]);
 
-    data.investment.forEach(row => {
-
-
-        const value =
-        Object.values(row)[0];
-
-
-        if(value === "Sí"){
-
+        if (value === "si") {
             positiveCount++;
-
+        } else if (value === "no") {
+            negativeCount++;
         }
-
-
     });
 
+    const companyCount = positiveCount + negativeCount;
 
+    if (companyCount === 0) {
+        const error = new Error(
+            "La columna de Propensión a Invertir no contiene respuestas válidas."
+        );
+        error.statusCode = 400;
+        throw error;
+    }
 
+    const macro = [];
 
+    if (data.expectations.length > 0) {
+        Object.keys(data.expectations[0]).forEach((column, index) => {
+            const counts = {};
 
-    // ===== EXPECTATIVAS MACRO =====
+            data.expectations.forEach((row) => {
+                const answer = normalizeText(row[column]);
 
+                if (answer) {
+                    if (!counts[answer]) {
+                        counts[answer] = 0;
+                    }
 
-    let macro = [];
-
-
-
-    Object.keys(data.expectations[0])
-    .forEach((column,index)=>{
-
-
-        let counts = {};
-
-
-
-        data.expectations.forEach(row=>{
-
-
-            let answer =
-            row[column];
-
-
-            if(answer){
-
-
-                if(!counts[answer]){
-
-                    counts[answer]=0;
-
+                    counts[answer]++;
                 }
-
-
-                counts[answer]++;
-
-
-            }
-
-
-        });
-
-
-
-        Object.keys(counts)
-        .forEach(answer=>{
-
-
-            macro.push({
-
-                name: answer,
-
-                count: counts[answer],
-
-                questionNumber:index+1
-
             });
 
-
+            Object.keys(counts).forEach((answer) => {
+                macro.push({
+                    name: answer,
+                    count: counts[answer],
+                    questionNumber: index + 1
+                });
+            });
         });
+    }
 
+    const barriers = {};
 
+    data.barriers.forEach((row) => {
+        Object.values(row).forEach((value) => {
+            const normalizedValue = normalizeText(value);
 
-    });
-
-
-
-
-
-
-    // ===== BARRERAS =====
-
-
-    let barriers = {};
-
-
-
-    data.barriers.forEach(row=>{
-
-
-        Object.values(row)
-        .forEach(value=>{
-
-
-            if(value){
-
-
-                if(!barriers[value]){
-
-                    barriers[value]=0;
-
+            if (normalizedValue) {
+                if (!barriers[normalizedValue]) {
+                    barriers[normalizedValue] = 0;
                 }
 
-
-                barriers[value]++;
-
-
+                barriers[normalizedValue]++;
             }
-
-
         });
-
-
     });
 
-
-
-
-
     return {
-
-
+        companyCount,
         positiveCount,
-
         macro,
-
         barriers
-
-
     };
-
-
 }
 
 module.exports = {
-
     readExcel,
     processExcel
-
 };

@@ -10,6 +10,7 @@ const eventRoutes = require("../routes/eventRoutes");
 const authRoutes = require("../routes/authRoutes");
 const privateSectorRoutes = require("../routes/privateSectorRoutes");
 const icaRoutes = require("../routes/icaRoutes");
+const datosAbiertosRoutes = require("../routes/datosAbiertosRoutes");
 
 const app = express();
 
@@ -26,6 +27,7 @@ app.use("/pulsoApi/auth", authRoutes);
 app.use("/pulsoApi/ica", icaRoutes);
 
 app.use("/pulsoApi/private-sector", privateSectorRoutes);
+app.use("/api/datos-abiertos", datosAbiertosRoutes);
 app.use("/api/indicators", indicatorRoutes);
 app.use("/pulsoApi/events", eventRoutes);
 
