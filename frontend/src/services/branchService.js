@@ -1,36 +1,28 @@
 import API_URL from "./api";
 
-
-function getAuthHeaders() {
-
-    const token =
-        localStorage.getItem("token");
-
-    return {
-        Authorization:
-            `Bearer ${token}`
-    };
-}
+import {
+    authFetch
+} from "./authFetch";
 
 
-// ======================================
-// OBTENER SEDES
-// ======================================
+/*
+ * =========================================
+ * OBTENER SEDES
+ * =========================================
+ */
 
 export async function getBranches() {
 
     const response =
-        await fetch(
-            `${API_URL}/branches`,
-            {
-                headers:
-                    getAuthHeaders()
-            }
+        await authFetch(
+            `${API_URL}/branches`
         );
 
 
     const result =
-        await response.json();
+        await response
+            .json()
+            .catch(() => ({}));
 
 
     if (!response.ok) {
@@ -39,7 +31,6 @@ export async function getBranches() {
             result.message ||
             "Error al obtener sedes"
         );
-
     }
 
 
@@ -47,23 +38,61 @@ export async function getBranches() {
 }
 
 
-// ======================================
-// CREAR SEDE
-// ======================================
+/*
+ * =========================================
+ * OBTENER SEDE
+ * =========================================
+ */
 
-export async function createBranch(branch) {
+export async function getBranchById(
+    id
+) {
 
     const response =
-        await fetch(
+        await authFetch(
+            `${API_URL}/branches/${id}`
+        );
+
+
+    const result =
+        await response
+            .json()
+            .catch(() => ({}));
+
+
+    if (!response.ok) {
+
+        throw new Error(
+            result.message ||
+            "Error al obtener la sede"
+        );
+    }
+
+
+    return result;
+}
+
+
+/*
+ * =========================================
+ * CREAR SEDE
+ * =========================================
+ */
+
+export async function createBranch(
+    branch
+) {
+
+    const response =
+        await authFetch(
             `${API_URL}/branches`,
             {
-                method: "POST",
+                method:
+                    "POST",
 
                 headers: {
                     "Content-Type":
-                        "application/json",
-
-                    ...getAuthHeaders()
+                        "application/json"
                 },
 
                 body:
@@ -73,7 +102,9 @@ export async function createBranch(branch) {
 
 
     const result =
-        await response.json();
+        await response
+            .json()
+            .catch(() => ({}));
 
 
     if (!response.ok) {
@@ -82,7 +113,6 @@ export async function createBranch(branch) {
             result.message ||
             "Error al crear sede"
         );
-
     }
 
 
@@ -90,9 +120,11 @@ export async function createBranch(branch) {
 }
 
 
-// ======================================
-// ACTUALIZAR SEDE
-// ======================================
+/*
+ * =========================================
+ * ACTUALIZAR SEDE
+ * =========================================
+ */
 
 export async function updateBranch(
     id,
@@ -100,16 +132,15 @@ export async function updateBranch(
 ) {
 
     const response =
-        await fetch(
+        await authFetch(
             `${API_URL}/branches/${id}`,
             {
-                method: "PUT",
+                method:
+                    "PUT",
 
                 headers: {
                     "Content-Type":
-                        "application/json",
-
-                    ...getAuthHeaders()
+                        "application/json"
                 },
 
                 body:
@@ -119,7 +150,9 @@ export async function updateBranch(
 
 
     const result =
-        await response.json();
+        await response
+            .json()
+            .catch(() => ({}));
 
 
     if (!response.ok) {
@@ -128,7 +161,6 @@ export async function updateBranch(
             result.message ||
             "Error al actualizar sede"
         );
-
     }
 
 
@@ -136,9 +168,11 @@ export async function updateBranch(
 }
 
 
-// ======================================
-// ASIGNAR SUPERVISOR
-// ======================================
+/*
+ * =========================================
+ * ASIGNAR SUPERVISOR
+ * =========================================
+ */
 
 export async function assignSupervisor(
     branchId,
@@ -146,36 +180,37 @@ export async function assignSupervisor(
 ) {
 
     const response =
-        await fetch(
-            `${API_URL}/branches/${branchId}/assign-supervisor`,
+        await authFetch(
+            `${API_URL}/branches/${branchId}/supervisor`,
             {
-                method: "PUT",
+                method:
+                    "PATCH",
 
                 headers: {
                     "Content-Type":
-                        "application/json",
-
-                    ...getAuthHeaders()
+                        "application/json"
                 },
 
-                body: JSON.stringify({
-                    supervisorId
-                })
+                body:
+                    JSON.stringify({
+                        supervisorId
+                    })
             }
         );
 
 
     const result =
-        await response.json();
+        await response
+            .json()
+            .catch(() => ({}));
 
 
     if (!response.ok) {
 
         throw new Error(
             result.message ||
-            "Error al asignar supervisor"
+            "Error al asignar la sede"
         );
-
     }
 
 
@@ -183,37 +218,38 @@ export async function assignSupervisor(
 }
 
 
-// ======================================
-// QUITAR SUPERVISOR
-// ======================================
+/*
+ * =========================================
+ * QUITAR SUPERVISOR
+ * =========================================
+ */
 
 export async function removeSupervisor(
     branchId
 ) {
 
     const response =
-        await fetch(
-            `${API_URL}/branches/${branchId}/remove-supervisor`,
+        await authFetch(
+            `${API_URL}/branches/${branchId}/supervisor`,
             {
-                method: "PUT",
-
-                headers:
-                    getAuthHeaders()
+                method:
+                    "DELETE"
             }
         );
 
 
     const result =
-        await response.json();
+        await response
+            .json()
+            .catch(() => ({}));
 
 
     if (!response.ok) {
 
         throw new Error(
             result.message ||
-            "Error al quitar supervisor"
+            "Error al retirar el supervisor"
         );
-
     }
 
 

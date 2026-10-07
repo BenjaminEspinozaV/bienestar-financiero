@@ -1,22 +1,31 @@
-import { useState } from "react";
+import {
+    useState
+} from "react";
 
-import { useNavigate } from "react-router-dom";
+import {
+    useNavigate
+} from "react-router-dom";
 
-import { login } from "../../services/authService";
+import {
+    login
+} from "../../services/authService";
 
 
 function LoginForm() {
 
-    const navigate = useNavigate();
+    const navigate =
+        useNavigate();
 
 
-    const [form, setForm] = useState({
-        email: "",
-        password: ""
-    });
+    const [form, setForm] =
+        useState({
+            email: "",
+            password: ""
+        });
 
 
-    const [error, setError] = useState("");
+    const [error, setError] =
+        useState("");
 
     const [loading, setLoading] =
         useState(false);
@@ -26,7 +35,8 @@ function LoginForm() {
 
         setForm({
             ...form,
-            [e.target.name]: e.target.value
+            [e.target.name]:
+                e.target.value
         });
     }
 
@@ -39,7 +49,7 @@ function LoginForm() {
 
 
         if (
-            !form.email ||
+            !form.email.trim() ||
             !form.password
         ) {
 
@@ -58,9 +68,40 @@ function LoginForm() {
 
             const data =
                 await login(
-                    form.email,
+                    form.email.trim(),
                     form.password
                 );
+
+
+            if (
+                !data.token ||
+                !data.user
+            ) {
+
+                throw new Error(
+                    "La respuesta del servidor no contiene una sesión válida."
+                );
+            }
+
+
+            const role =
+                String(
+                    data.user.role || ""
+                ).toUpperCase();
+
+
+            if (
+                ![
+                    "ADMIN",
+                    "SUPERVISOR",
+                    "SURVEYOR"
+                ].includes(role)
+            ) {
+
+                throw new Error(
+                    "El rol del usuario no es válido."
+                );
+            }
 
 
             localStorage.setItem(
@@ -71,21 +112,35 @@ function LoginForm() {
 
             localStorage.setItem(
                 "user",
-                JSON.stringify(data.user)
+                JSON.stringify(
+                    data.user
+                )
             );
 
 
-            if (
-                data.user.role === "ADMIN" || data.user.role === "SUPERVISOR"   
-            ) {
-
-                navigate("/user-dashboard");
-
-            } 
+            navigate(
+                "/user-dashboard",
+                {
+                    replace: true
+                }
+            );
 
         } catch (error) {
 
-            setError(error.message);
+            console.error(error);
+
+            localStorage.removeItem(
+                "token"
+            );
+
+            localStorage.removeItem(
+                "user"
+            );
+
+            setError(
+                error.message ||
+                "No se pudo iniciar sesión."
+            );
 
         } finally {
 
@@ -115,6 +170,7 @@ function LoginForm() {
                     value={form.email}
                     onChange={handleChange}
                     autoComplete="email"
+                    disabled={loading}
                 />
 
             </div>
@@ -134,6 +190,7 @@ function LoginForm() {
                     value={form.password}
                     onChange={handleChange}
                     autoComplete="current-password"
+                    disabled={loading}
                 />
 
             </div>
@@ -143,6 +200,11 @@ function LoginForm() {
 
                 <button
                     type="button"
+                    onClick={() =>
+                        navigate(
+                            "/forgot-password"
+                        )
+                    }
                 >
                     ¿Olvidaste tu contraseña?
                 </button>
@@ -151,11 +213,9 @@ function LoginForm() {
 
 
             {error && (
-
                 <div className="login-error">
                     {error}
                 </div>
-
             )}
 
 
