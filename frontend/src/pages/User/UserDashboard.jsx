@@ -263,7 +263,7 @@ function UserDashboard() {
    */
   const supervisors = useMemo(() => {
     return users.filter(
-      (user) => String(user.role).toUpperCase() === "SUPERVISOR"
+      (user) => String(user.role).toUpperCase() === "SUPERVISOR",
     );
   }, [users]);
 
@@ -275,7 +275,7 @@ function UserDashboard() {
   const supervisorsWithBranches = useMemo(() => {
     return supervisors.map((supervisor) => {
       const assignedBranches = branches.filter(
-        (branch) => Number(branch.managedBy) === Number(supervisor.id)
+        (branch) => Number(branch.managedBy) === Number(supervisor.id),
       );
 
       return {
@@ -288,16 +288,6 @@ function UserDashboard() {
   // =================================
   // ESTADÍSTICAS
   // =================================
-  }, [currentUser, isAdmin, refreshData]);
-
-  /*
-   * =========================================
-   * SUPERVISORES
-   * =========================================
-   */
-  const supervisors = users.filter(
-    (user) => String(user.role).toUpperCase() === "SUPERVISOR"
-  );
 
   /*
    * =========================================
@@ -307,14 +297,14 @@ function UserDashboard() {
   const totalSupervisors = supervisors.length;
 
   const activeSupervisors = supervisors.filter((user) =>
-    isActiveStatus(user.status)
+    isActiveStatus(user.status),
   ).length;
 
   const inactiveSupervisors = totalSupervisors - activeSupervisors;
 
   const coveredBranches = supervisors.filter(
     (supervisor) =>
-      supervisor.branchId !== null && supervisor.branchId !== undefined
+      supervisor.branchId !== null && supervisor.branchId !== undefined,
   ).length;
 
   /*
@@ -426,9 +416,7 @@ function UserDashboard() {
    * =========================================
    */
   const handleEventDelete = async (id) => {
-    const confirmed = window.confirm(
-      "¿Estás seguro de eliminar este evento?"
-    );
+    const confirmed = window.confirm("¿Estás seguro de eliminar este evento?");
 
     if (!confirmed) {
       return;
@@ -438,7 +426,7 @@ function UserDashboard() {
       await deleteEvent(id);
 
       setEvents((currentEvents) =>
-        currentEvents.filter((event) => event.id !== id)
+        currentEvents.filter((event) => event.id !== id),
       );
     } catch (error) {
       console.error("Error eliminando evento:", error);
@@ -470,9 +458,7 @@ function UserDashboard() {
       const updatedEvent = await updateEvent(id, eventData);
 
       setEvents((currentEvents) =>
-        currentEvents.map((event) =>
-          event.id === id ? updatedEvent : event
-        )
+        currentEvents.map((event) => (event.id === id ? updatedEvent : event)),
       );
 
       setEditingEvent(null);
@@ -581,32 +567,32 @@ function UserDashboard() {
                     {isAdmin
                       ? "PANEL ADMINISTRADOR"
                       : isSupervisor
-                      ? hasBranch
-                        ? `PANEL SUPERVISOR · ${currentUser.branchName}`
-                        : "PANEL SUPERVISOR"
-                      : hasBranch
-                      ? `ENCUESTADOR · ${currentUser.branchName}`
-                      : "ENCUESTADOR"}
+                        ? hasBranch
+                          ? `PANEL SUPERVISOR · ${currentUser.branchName}`
+                          : "PANEL SUPERVISOR"
+                        : hasBranch
+                          ? `ENCUESTADOR · ${currentUser.branchName}`
+                          : "ENCUESTADOR"}
                   </span>
 
                   <h1>
                     {isAdmin
                       ? "Panel del Admin"
                       : isSupervisor
-                      ? hasBranch
-                        ? `Panel del Supervisor · ${currentUser.branchName}`
-                        : "Panel del Supervisor"
-                      : hasBranch
-                      ? `Panel del Encuestador · ${currentUser.branchName}`
-                      : "Panel del Encuestador"}
+                        ? hasBranch
+                          ? `Panel del Supervisor · ${currentUser.branchName}`
+                          : "Panel del Supervisor"
+                        : hasBranch
+                          ? `Panel del Encuestador · ${currentUser.branchName}`
+                          : "Panel del Encuestador"}
                   </h1>
 
-                                    <p>
+                  <p>
                     {isAdmin
                       ? "Gestiona los supervisores y las sedes del sistema."
                       : isSupervisor
-                      ? "Gestiona los encuestadores y consulta los módulos disponibles para tu rol."
-                      : "Carga y consulta las entrevistas asignadas a tu sede."}
+                        ? "Gestiona los encuestadores y consulta los módulos disponibles para tu rol."
+                        : "Carga y consulta las entrevistas asignadas a tu sede."}
                   </p>
                 </div>
 
@@ -675,64 +661,7 @@ function UserDashboard() {
                 )}
               </div>
 
-              {/* =========================
-                  ADMIN
-              ========================= */}
-
-              {isAdmin && activeTab === "supervisores" && (
-                <>
-                  <section className="stats-grid">
-                    <StatCard
-                      title="TOTAL SUPERVISORES"
-                      value={total}
-                    />
-
-                    <StatCard
-                      title="ACTIVOS"
-                      value={active}
-                      variant="green"
-                    />
-
-                    <StatCard
-                      title="INACTIVOS"
-                      value={inactive}
-                      variant="yellow"
-                    />
-
-                    <StatCard
-                      title="SEDES CUBIERTAS"
-                      value={coveredBranches}
-                      variant="cyan"
-                    />
-                  </section>
-
-                  <div className="admin-actions">
-                    <button
-                      className="new-admin-button"
-                      type="button"
-                      onClick={() => setShowCreateForm(true)}
-                    >
-                      + Nuevo supervisor
-                    </button>
-                  </div>
-
-                  {showCreateForm && (
-                    <CreateSupervisorForm
-                      onCancel={() => setShowCreateForm(false)}
-                      onSuccess={handleSupervisorCreated}
-                    />
-                  )}
-
-                  <AdminTable
-                    supervisors={supervisorsWithBranches}
-                    onStatusChange={handleStatusChange}
-                  />
-                </>
-              )}
-
-              {isAdmin && activeTab === "ica" && (
-                <ImportarICA />
-              )}
+              {isAdmin && activeTab === "ica" && <ImportarICA />}
 
               {isAdmin && activeTab === "private-sector" && (
                 <PrivateSectorUpload />
@@ -745,13 +674,9 @@ function UserDashboard() {
               {isSupervisor && !hasBranch && (
                 <section className="supervisor-welcome">
                   <div className="supervisor-welcome-card">
-                    <span className="dashboard-eyebrow">
-                      ACCESO SUPERVISOR
-                    </span>
+                    <span className="dashboard-eyebrow">ACCESO SUPERVISOR</span>
 
-                    <h2>
-                      Bienvenido, {currentUser?.names}
-                    </h2>
+                    <h2>Bienvenido, {currentUser?.names}</h2>
 
                     <p>No tienes asignada ninguna sede.</p>
 
@@ -771,13 +696,9 @@ function UserDashboard() {
               {isSupervisor && hasBranch && activeTab !== "eventos" && (
                 <section className="supervisor-welcome">
                   <div className="supervisor-welcome-card">
-                    <span className="dashboard-eyebrow">
-                      ACCESO SUPERVISOR
-                    </span>
+                    <span className="dashboard-eyebrow">ACCESO SUPERVISOR</span>
 
-                    <h2>
-                      Bienvenido, {currentUser?.names}
-                    </h2>
+                    <h2>Bienvenido, {currentUser?.names}</h2>
 
                     <p>
                       Gestiona los encuestadores y consulta los módulos
@@ -803,106 +724,6 @@ function UserDashboard() {
                   </div>
                 </section>
               )}
-
-              {/* =================================
-                  TABS
-              ================================= */}
-              <div className="dashboard-tabs">
-                {/* ADMIN */}
-                {isAdmin && (
-                  <button
-                    className={`dashboard-tab ${
-                      activeTab === "supervisores" ? "active" : ""
-                    }`}
-                    type="button"
-                    onClick={() => setActiveTab("supervisores")}
-                  >
-                    ♙ Supervisores
-                  </button>
-                )}
-
-                {/* SUPERVISOR CON SEDE */}
-                {isSupervisor && hasBranch && (
-                  <>
-                    <button
-                      className={`dashboard-tab ${
-                        activeTab === "encuestadores" ? "active" : ""
-                      }`}
-                      type="button"
-                      onClick={() => setActiveTab("encuestadores")}
-                    >
-                      ♙ Encuestadores
-                    </button>
-
-                    <button
-                      className="dashboard-tab"
-                      type="button"
-                    >
-                      ▤ Entrevistas
-                    </button>
-                  </>
-                )}
-
-                {/* EVENTOS */}
-                {(isAdmin || (isSupervisor && hasBranch)) && (
-                  <button
-                    className={`dashboard-tab ${
-                      activeTab === "eventos" ? "active" : ""
-                    }`}
-                    type="button"
-                    onClick={() => setActiveTab("eventos")}
-                  >
-                    □ Eventos
-                  </button>
-                )}
-
-                {/* ICA */}
-                {(isAdmin || (isSupervisor && hasBranch)) && (
-                  <button
-                    className={`dashboard-tab ${
-                      activeTab === "ica" ? "active" : ""
-                    }`}
-                    type="button"
-                    onClick={() => setActiveTab("ica")}
-                  >
-                    ▤ Cargar datos ICA
-                  </button>
-                )}
-
-                {/* SECTOR PRIVADO */}
-                {isAdmin && (
-                  <button
-                    className="dashboard-tab"
-                    type="button"
-                    onClick={() => navigate("/private-sector-upload")}
-                  >
-                    ║ Cargar datos Sector Privado
-                  </button>
-                )}
-
-                {/* SURVEYOR */}
-                {isSurveyor && hasBranch && (
-                  <>
-                    <button
-                      className={`dashboard-tab ${
-                        activeTab === "entrevistas" ? "active" : ""
-                      }`}
-                      type="button"
-                      onClick={() => setActiveTab("entrevistas")}
-                    >
-                      ▤ Mis entrevistas
-                    </button>
-
-                    <button
-                      className="dashboard-tab"
-                      type="button"
-                    >
-                      + Nueva entrevista
-                    </button>
-                  </>
-                )}
-              </div>
-
               {/* =================================
                   ADMIN → SUPERVISORES
               ================================= */}
@@ -980,7 +801,7 @@ function UserDashboard() {
                       title="ACTIVOS"
                       value={
                         surveyors.filter((surveyor) =>
-                          isActiveStatus(surveyor.status)
+                          isActiveStatus(surveyor.status),
                         ).length
                       }
                       variant="green"
@@ -990,7 +811,7 @@ function UserDashboard() {
                       title="INACTIVOS"
                       value={
                         surveyors.filter(
-                          (surveyor) => !isActiveStatus(surveyor.status)
+                          (surveyor) => !isActiveStatus(surveyor.status),
                         ).length
                       }
                       variant="yellow"
@@ -1063,7 +884,7 @@ function UserDashboard() {
                               <td>
                                 {surveyor.creationDate
                                   ? new Date(
-                                      surveyor.creationDate
+                                      surveyor.creationDate,
                                     ).toLocaleDateString("es-BO")
                                   : "—"}
                               </td>
@@ -1104,16 +925,12 @@ function UserDashboard() {
 
                         <h2>Eventos</h2>
 
-                        <p>
-                          Administra la agenda de eventos del observatorio.
-                        </p>
+                        <p>Administra la agenda de eventos del observatorio.</p>
                       </div>
                     </div>
 
                     {eventsLoading ? (
-                      <p className="dashboard-loading">
-                        Cargando eventos...
-                      </p>
+                      <p className="dashboard-loading">Cargando eventos...</p>
                     ) : (
                       <>
                         <EventForm
