@@ -7,6 +7,13 @@ require("../services/excelService");
 const csvService =
 require("../services/csvService");
 const XLSX = require("xlsx");
+const crypto = require("crypto");
+const fs = require("fs");
+
+async function getFileSha256(filePath) {
+    const content = await fs.promises.readFile(filePath);
+    return crypto.createHash("sha256").update(content).digest("hex");
+}
 
 function toNumber(value) {
 
@@ -682,21 +689,46 @@ async function createManual(
             "empleo"
         ];
         const percentages = {};
+        const totalCompanies = Number(data.companyCount);
+
+        if (
+            data.companyCount === undefined
+            || data.companyCount === null
+            || String(data.companyCount).trim() === ""
+            || !Number.isInteger(totalCompanies)
+            || totalCompanies <= 0
+        ) {
+            const error = new Error("La cantidad total de empresas debe ser un entero mayor que cero");
+            error.statusCode = 400;
+            throw error;
+        }
 
         for (const field of percentageFields) {
             const value = Number(data[field]);
             if (
                 data[field] === undefined
+                || data[field] === null
                 || data[field] === ""
-                || !Number.isInteger(value)
+                || String(data[field]).trim() === ""
+                || !Number.isFinite(value)
                 || value < 0
                 || value > 100
             ) {
-                const error = new Error(`${field} debe ser un número entero entre 0 y 100`);
+                const error = new Error(`${field} debe ser un número entre 0 y 100`);
                 error.statusCode = 400;
                 throw error;
             }
             percentages[field] = value;
+        }
+
+        const propensityTotal =
+            percentages.favorable
+            + percentages.neutral
+            + percentages.desfavorable;
+        if (Math.abs(propensityTotal - 100) > 0.0100001) {
+            const error = new Error("Los porcentajes de Propensión a invertir deben sumar 100%");
+            error.statusCode = 400;
+            throw error;
         }
 
         if (!Array.isArray(data.barriers) || data.barriers.length !== 3
@@ -710,12 +742,16 @@ async function createManual(
             percentages.favorable
             + percentages.neutral
             + percentages.desfavorable;
-
-        if (companyCount === 0) {
-            const error = new Error("La suma de propensión a invertir debe ser mayor que cero");
-            error.statusCode = 400;
-            throw error;
-        }
+        const favorableCount = Math.round(
+            totalCompanies * percentages.favorable / 100
+        );
+        const neutralCount = Math.min(
+            totalCompanies - favorableCount,
+            Math.round(totalCompanies * percentages.neutral / 100)
+        );
+        const macroCount = (percentage) => Math.round(
+            totalCompanies * percentage / 100
+        );
 
         const propensityScore = (
             (percentages.favorable + percentages.neutral * 0.5)
@@ -733,21 +769,41 @@ async function createManual(
 
         const result = await privateSectorModel.mergeDataset({
             semester: data.semester,
-            companyCount,
+            companyCount: totalCompanies,
             ICE: ice,
             positiveCount: Math.round(
-                companyCount * percentages.favorable / 100
+                totalCompanies * percentages.favorable / 100
             ),
             uploadBy: req.user.id,
             mode: data.mode,
             macro: [
-                { name: "Favorable", count: percentages.favorable, questionNumber: 0 },
-                { name: "Neutral", count: percentages.neutral, questionNumber: 0 },
-                { name: "Desfavorable", count: percentages.desfavorable, questionNumber: 0 },
-                { name: "PIB", count: percentages.pib, questionNumber: 1 },
-                { name: "Inflación", count: percentages.inflacion, questionNumber: 2 },
-                { name: "Tipo de cambio", count: percentages.tipoCambio, questionNumber: 3 },
-                { name: "Empleo", count: percentages.empleo, questionNumber: 4 }
+                { name: "Favorable", count: favorableCount, questionNumber: 0 },
+                { name: "Neutral", count: neutralCount, questionNumber: 0 },
+                {
+                    name: "Desfavorable",
+                    count: totalCompanies - favorableCount - neutralCount,
+                    questionNumber: 0
+                },
+                ...[
+                    [percentages.pib, 1],
+                    [percentages.inflacion, 2],
+                    [percentages.tipoCambio, 3],
+                    [percentages.empleo, 4]
+                ].flatMap(([percentage, questionNumber]) => {
+                    const optimisticCount = macroCount(percentage);
+                    return [
+                        {
+                            name: "Empresas optimistas",
+                            count: optimisticCount,
+                            questionNumber
+                        },
+                        {
+                            name: "Resto de respuestas",
+                            count: totalCompanies - optimisticCount,
+                            questionNumber
+                        }
+                    ];
+                })
             ],
             barriers: data.barriers
         });
@@ -800,6 +856,7 @@ async function uploadExcel(req,res){
         excelService.processExcel(
             req.file.path
         );
+        const fileSha256 = await getFileSha256(req.file.path);
 
 
 
@@ -819,7 +876,8 @@ async function uploadExcel(req,res){
             file: {
                 URL: req.file.path,
                 name: req.file.originalname,
-                type: "EXCEL"
+                type: "EXCEL",
+                sha256: fileSha256
             },
             macro: excelData.macro,
             barriers: Object.entries(excelData.barriers)
@@ -875,6 +933,7 @@ async function uploadCSV(req,res){
         await csvService.readCSV(
             req.file.path
         );
+        const fileSha256 = await getFileSha256(req.file.path);
 
         const macro = rows
             .filter((row) => row.tipo === "macro")
@@ -906,7 +965,8 @@ async function uploadCSV(req,res){
             file: {
                 URL: req.file.path,
                 name: req.file.originalname,
-                type: "CSV"
+                type: "CSV",
+                sha256: fileSha256
             },
             macro,
             barriers

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import API_URL from "../../services/api";
 import "./PrivateSectorUpload.css";
 
-const API_URL = "http://localhost:3000/pulsoApi/private-sector";
+const PRIVATE_SECTOR_API_URL = `${API_URL}/private-sector`;
 
 const initialForm = {
     semester: "",
+    companyCount: "",
     favorable: "",
     neutral: "",
     desfavorable: "",
@@ -51,7 +53,7 @@ function PrivateSectorUpload() {
     const fileInput = useRef(null);
 
     async function loadHistory() {
-        const response = await fetch(`${API_URL}/history`, {
+        const response = await fetch(`${PRIVATE_SECTOR_API_URL}/history`, {
             headers: getAuthHeaders()
         });
         const result = await response.json();
@@ -64,7 +66,7 @@ function PrivateSectorUpload() {
 
     useEffect(() => {
         let active = true;
-        fetch(`${API_URL}/history`, { headers: getAuthHeaders() })
+        fetch(`${PRIVATE_SECTOR_API_URL}/history`, { headers: getAuthHeaders() })
             .then(async (response) => {
                 const result = await response.json();
                 if (!response.ok) {
@@ -100,6 +102,14 @@ function PrivateSectorUpload() {
         if (!/^S[12] \d{4}$/.test(semester)) {
             return "Selecciona el semestre desde la pestaña Cargar Excel antes de guardar.";
         }
+        const companyCount = Number(form.companyCount);
+        if (
+            String(form.companyCount).trim() === ""
+            || !Number.isInteger(companyCount)
+            || companyCount <= 0
+        ) {
+            return "Ingresa una cantidad total de empresas válida (entero mayor que cero).";
+        }
         for (const field of [
             "favorable",
             "neutral",
@@ -111,16 +121,20 @@ function PrivateSectorUpload() {
         ]) {
             const value = Number(form[field]);
             if (
-                form[field] === ""
-                || !Number.isInteger(value)
+                String(form[field]).trim() === ""
+                || !Number.isFinite(value)
                 || value < 0
                 || value > 100
             ) {
-                return "Completa todos los porcentajes con números enteros entre 0 y 100.";
+                return "Completa todos los porcentajes con números entre 0 y 100.";
             }
         }
-        if (Number(form.favorable) + Number(form.neutral) + Number(form.desfavorable) === 0) {
-            return "Ingresa un porcentaje mayor que cero en Propensión a invertir.";
+        const propensityTotal =
+            Number(form.favorable)
+            + Number(form.neutral)
+            + Number(form.desfavorable);
+        if (Math.abs(propensityTotal - 100) > 0.0100001) {
+            return "Los porcentajes de Propensión a invertir deben sumar 100%.";
         }
         if (![form.barrier1, form.barrier2, form.barrier3].every((barrier) => barrier.trim())) {
             return "Completa las tres barreras al comercio.";
@@ -140,7 +154,7 @@ function PrivateSectorUpload() {
         setProcessing(true);
         setUploadStatus("Actualizando dashboard");
         try {
-            const response = await fetch(`${API_URL}/manual`, {
+            const response = await fetch(`${PRIVATE_SECTOR_API_URL}/manual`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -148,6 +162,7 @@ function PrivateSectorUpload() {
                 },
                 body: JSON.stringify({
                     semester: form.semester.trim().toUpperCase().replace(/\s+/g, " "),
+                    companyCount: Number(form.companyCount),
                     favorable: Number(form.favorable),
                     neutral: Number(form.neutral),
                     desfavorable: Number(form.desfavorable),
@@ -198,7 +213,7 @@ function PrivateSectorUpload() {
             payload.append("mode", mode);
             setUploadStatus("Procesando datos");
             const endpoint = file.name.toLowerCase().endsWith(".csv") ? "upload-csv" : "upload-excel";
-            const response = await fetch(`${API_URL}/${endpoint}`, {
+            const response = await fetch(`${PRIVATE_SECTOR_API_URL}/${endpoint}`, {
                 method: "POST",
                 headers: getAuthHeaders(),
                 body: payload
@@ -356,16 +371,20 @@ function PrivateSectorUpload() {
                         <h3>PROPENSIÓN A INVERTIR</h3>
                         <div className="ps-form-grid ps-form-grid--one-column">
                             <label>
+                                Cantidad total de empresas
+                                <input type="number" min="1" step="1" required value={form.companyCount} onChange={(event) => updateForm("companyCount", event.target.value)} />
+                            </label>
+                            <label>
                                 Favorable (%)
-                                <input type="number" min="0" max="100" step="1" required value={form.favorable} onChange={(event) => updateForm("favorable", event.target.value)} />
+                                <input type="number" min="0" max="100" step="0.01" required value={form.favorable} onChange={(event) => updateForm("favorable", event.target.value)} />
                             </label>
                             <label>
                                 Neutral (%)
-                                <input type="number" min="0" max="100" step="1" required value={form.neutral} onChange={(event) => updateForm("neutral", event.target.value)} />
+                                <input type="number" min="0" max="100" step="0.01" required value={form.neutral} onChange={(event) => updateForm("neutral", event.target.value)} />
                             </label>
                             <label>
                                 Desfavorable (%)
-                                <input type="number" min="0" max="100" step="1" required value={form.desfavorable} onChange={(event) => updateForm("desfavorable", event.target.value)} />
+                                <input type="number" min="0" max="100" step="0.01" required value={form.desfavorable} onChange={(event) => updateForm("desfavorable", event.target.value)} />
                             </label>
                         </div>
                     </section>
@@ -375,19 +394,19 @@ function PrivateSectorUpload() {
                         <div className="ps-form-grid ps-form-grid--one-column">
                             <label>
                                 Expectativas PIB (%)
-                                <input type="number" min="0" max="100" step="1" required value={form.pib} onChange={(event) => updateForm("pib", event.target.value)} />
+                                <input type="number" min="0" max="100" step="0.01" required value={form.pib} onChange={(event) => updateForm("pib", event.target.value)} />
                             </label>
                             <label>
                                 Expectativas Inflación (%)
-                                <input type="number" min="0" max="100" step="1" required value={form.inflacion} onChange={(event) => updateForm("inflacion", event.target.value)} />
+                                <input type="number" min="0" max="100" step="0.01" required value={form.inflacion} onChange={(event) => updateForm("inflacion", event.target.value)} />
                             </label>
                             <label>
                                 Expectativas Tipo de Cambio
-                                <input type="number" min="0" max="100" step="1" required value={form.tipoCambio} onChange={(event) => updateForm("tipoCambio", event.target.value)} />
+                                <input type="number" min="0" max="100" step="0.01" required value={form.tipoCambio} onChange={(event) => updateForm("tipoCambio", event.target.value)} />
                             </label>
                             <label>
                                 Expectativas Empleo (%)
-                                <input type="number" min="0" max="100" step="1" required value={form.empleo} onChange={(event) => updateForm("empleo", event.target.value)} />
+                                <input type="number" min="0" max="100" step="0.01" required value={form.empleo} onChange={(event) => updateForm("empleo", event.target.value)} />
                             </label>
                         </div>
                     </section>

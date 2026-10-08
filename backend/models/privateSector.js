@@ -68,6 +68,13 @@ async function getPreviousPrivateSector(semester) {
 
     const selectedHalf = Number(match[1]);
     const selectedYear = Number(match[2]);
+    const previousSemester = selectedHalf === 2
+        ? `S1 ${selectedYear}`
+        : selectedYear > 1
+            ? `S2 ${selectedYear - 1}`
+            : null;
+    if (!previousSemester) return null;
+
     const [rows] = await db.query(`
         SELECT
             period.id,
@@ -81,21 +88,9 @@ async function getPreviousPrivateSector(semester) {
             FROM privatesector
             GROUP BY semester
         ) canonical ON canonical.id = period.id
-        WHERE
-            CAST(SUBSTRING(period.semester, 4) AS UNSIGNED) < ?
-            OR (
-                CAST(SUBSTRING(period.semester, 4) AS UNSIGNED) = ?
-                AND CAST(SUBSTRING(period.semester, 2, 1) AS UNSIGNED) < ?
-            )
-        ORDER BY
-            CAST(SUBSTRING(period.semester, 4) AS UNSIGNED) DESC,
-            CAST(SUBSTRING(period.semester, 2, 1) AS UNSIGNED) DESC
+        WHERE period.semester = ?
         LIMIT 1
-    `, [
-        selectedYear,
-        selectedYear,
-        selectedHalf
-    ]);
+    `, [previousSemester]);
 
     return rows[0] || null;
 }
@@ -192,18 +187,6 @@ async function mergeDataset(data) {
         const mode = data.mode === "append" ? "append" : "replace";
         let fileId = data.file_id || null;
 
-        if (data.file) {
-            const [fileResult] = await connection.query(`
-                INSERT INTO file (URL, name, type)
-                VALUES (?, ?, ?)
-            `, [
-                data.file.URL,
-                data.file.name,
-                data.file.type
-            ]);
-            fileId = fileResult.insertId;
-        }
-
         const [existingPeriods] = await connection.query(`
             SELECT id, companyCount, ICE
             FROM privatesector
@@ -218,6 +201,41 @@ async function mergeDataset(data) {
 
         if (existingPeriods.length) {
             privateSectorId = existingPeriods[0].id;
+            if (mode === "append" && data.file?.sha256) {
+                const [previousUploads] = await connection.query(`
+                    SELECT id
+                    FROM privatesectoruploadhistory
+                    WHERE PrivateSector_id = ?
+                      AND status = 'OK'
+                      AND details LIKE ?
+                    LIMIT 1
+                    FOR UPDATE
+                `, [
+                    privateSectorId,
+                    `%"fileSha256":"${data.file.sha256}"%`
+                ]);
+                if (previousUploads.length > 0) {
+                    const error = new Error("Este archivo ya fue cargado para este semestre.");
+                    error.statusCode = 409;
+                    throw error;
+                }
+            }
+
+        }
+
+        if (data.file) {
+            const [fileResult] = await connection.query(`
+                INSERT INTO file (URL, name, type)
+                VALUES (?, ?, ?)
+            `, [
+                data.file.URL,
+                data.file.name,
+                data.file.type
+            ]);
+            fileId = fileResult.insertId;
+        }
+
+        if (existingPeriods.length) {
             if (mode === "replace") {
                 await connection.query(`
                     UPDATE privatesector
@@ -343,7 +361,8 @@ async function mergeDataset(data) {
         const details = JSON.stringify({
             companyCount,
             macroExpectations: (data.macro || []).length,
-            barriers: (data.barriers || []).length
+            barriers: (data.barriers || []).length,
+            ...(data.file?.sha256 ? { fileSha256: data.file.sha256 } : {})
         });
         await connection.query(`
             INSERT INTO privatesectoruploadhistory
