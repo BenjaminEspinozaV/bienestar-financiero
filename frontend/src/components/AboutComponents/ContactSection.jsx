@@ -2,6 +2,8 @@ import React, {
     useState
 } from "react";
 
+import API_URL from "../../services/api";
+
 
 function ContactSection() {
 
@@ -14,6 +16,13 @@ function ContactSection() {
             mensaje: ""
 
         });
+
+
+    const [message, setMessage] =
+        useState("");
+
+    const [error, setError] =
+        useState("");
 
 
     const handleChange = (e) => {
@@ -35,14 +44,76 @@ function ContactSection() {
     };
 
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
 
         e.preventDefault();
 
-        console.log(
-            "Consulta enviada:",
-            contactForm
-        );
+        setMessage("");
+        setError("");
+
+
+        try {
+
+            const response = await fetch(
+                `${API_URL}/contact`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body:
+                        JSON.stringify(
+                            contactForm
+                        )
+                }
+            );
+
+
+            const data =
+                await response.json();
+
+
+            if (!response.ok) {
+
+                throw new Error(
+                    data.message ||
+                    "No se pudo enviar la consulta"
+                );
+
+            }
+
+
+            setMessage(
+                "Consulta enviada correctamente. Nos pondremos en contacto contigo."
+            );
+
+
+            setContactForm({
+
+                nombre: "",
+                correo: "",
+                institucion: "",
+                mensaje: ""
+
+            });
+
+
+        } catch (error) {
+
+            console.error(
+                "Error al enviar consulta:",
+                error
+            );
+
+
+            setError(
+                "No se pudo enviar la consulta. Intenta nuevamente."
+            );
+
+        }
 
     };
 
@@ -57,7 +128,6 @@ function ContactSection() {
 
 
             <div className="contact-grid">
-
 
 
                 <div className="about-card contact-form-wrapper">
@@ -149,20 +219,29 @@ function ContactSection() {
                         className="contact-form"
                     >
 
+
                         <div className="form-group-about">
 
                             <label>
+
                                 NOMBRE COMPLETO
+
                                 <span className="req">
                                     *
                                 </span>
+
                             </label>
+
 
                             <input
                                 type="text"
                                 name="nombre"
-                                value={contactForm.nombre}
-                                onChange={handleChange}
+                                value={
+                                    contactForm.nombre
+                                }
+                                onChange={
+                                    handleChange
+                                }
                                 placeholder="Tu nombre"
                                 required
                             />
@@ -173,17 +252,25 @@ function ContactSection() {
                         <div className="form-group-about">
 
                             <label>
+
                                 CORREO ELECTRÓNICO
+
                                 <span className="req">
                                     *
                                 </span>
+
                             </label>
+
 
                             <input
                                 type="email"
                                 name="correo"
-                                value={contactForm.correo}
-                                onChange={handleChange}
+                                value={
+                                    contactForm.correo
+                                }
+                                onChange={
+                                    handleChange
+                                }
                                 placeholder="tu@email.com"
                                 required
                             />
@@ -197,11 +284,16 @@ function ContactSection() {
                                 INSTITUCIÓN
                             </label>
 
+
                             <input
                                 type="text"
                                 name="institucion"
-                                value={contactForm.institucion}
-                                onChange={handleChange}
+                                value={
+                                    contactForm.institucion
+                                }
+                                onChange={
+                                    handleChange
+                                }
                                 placeholder="Opcional"
                             />
 
@@ -211,16 +303,24 @@ function ContactSection() {
                         <div className="form-group-about">
 
                             <label>
+
                                 MENSAJE
+
                                 <span className="req">
                                     *
                                 </span>
+
                             </label>
+
 
                             <textarea
                                 name="mensaje"
-                                value={contactForm.mensaje}
-                                onChange={handleChange}
+                                value={
+                                    contactForm.mensaje
+                                }
+                                onChange={
+                                    handleChange
+                                }
                                 placeholder="¿En qué podemos ayudarte?"
                                 rows="4"
                                 required
@@ -236,10 +336,28 @@ function ContactSection() {
                             Enviar consulta
                         </button>
 
+
+                        {message && (
+
+                            <p className="contact-success">
+                                {message}
+                            </p>
+
+                        )}
+
+
+                        {error && (
+
+                            <p className="contact-error">
+                                {error}
+                            </p>
+
+                        )}
+
+
                     </form>
 
                 </div>
-
 
 
                 <div className="about-card alliances-wrapper">
@@ -269,12 +387,14 @@ function ContactSection() {
                             ASFI
                         </a>
 
+
                         <a
                             href="https://www.bcb.gob.bo/"
                             className="alliance-link"
                         >
                             BCB
                         </a>
+
 
                         <a
                             href="https://www.ine.gob.bo/"
@@ -283,6 +403,7 @@ function ContactSection() {
                             INE
                         </a>
 
+
                         <a
                             href="https://datos.bancomundial.org/pais/bolivia"
                             className="alliance-link"
@@ -290,12 +411,14 @@ function ContactSection() {
                             Banco Mundial
                         </a>
 
+
                         <a
                             href="https://www.univalle.edu/"
                             className="alliance-link"
                         >
                             Univalle
                         </a>
+
 
                         <a
                             href="https://www.cepal.org/es"

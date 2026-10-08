@@ -93,10 +93,10 @@ function Methodology() {
             </div>
           )}
 
-          <div className="meth-footer-note">
+          {/* <div className="meth-footer-note">
             Ambos observatorios publican su metodología completa. Los datasets
             crudos están disponibles en la sección Datos Abiertos.
-          </div>
+          </div> */}
 
         </section>
       </main>
