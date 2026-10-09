@@ -1,50 +1,26 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-
-/*
- * =========================================
- * COMPONENTES USUARIOS
- * =========================================
- */
 import CreateSupervisorForm from "../../components/userComponents/CreateSupervisorForm";
 import CreateSurveyorForm from "../../components/userComponents/CreateSurveyorForm";
 import ProfilePanel from "../../components/userComponents/ProfilePanel";
 import StatCard from "../../components/userComponents/StatCard";
 import AdminTable from "../../components/userComponents/AdminTable";
-
-/*
- * =========================================
- * SERVICIOS USUARIOS
- * =========================================
- */
+import New_interview from "../../components/userComponents/New_interview";
+import MyInterviews from "../../components/userComponents/MyInterviews";
 import {
   getUsers,
   getCurrentUser,
   getSurveyors,
 } from "../../services/userService";
-
 import { getBranches } from "../../services/branchService";
-
-/*
- * =========================================
- * EVENTOS
- * =========================================
- */
 import EventForm from "../../components/EventsComponents/EventForm";
 import EventTable from "../../components/EventsComponents/EventTable";
-
 import {
   getEvents,
   createEvent,
   updateEvent,
   deleteEvent,
 } from "../../services/eventService";
-
-/*
- * =========================================
- * GENERALES
- * =========================================
- */
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import ImportarICA from "./ImportarICA";
@@ -58,80 +34,25 @@ function isActiveStatus(status) {
 
 function UserDashboard() {
   const navigate = useNavigate();
-
-  /*
-   * =========================================
-   * SESIÓN
-   * =========================================
-   */
   const [currentUser, setCurrentUser] = useState(null);
   const [sessionLoading, setSessionLoading] = useState(true);
-
-  /*
-   * =========================================
-   * ADMIN
-   * =========================================
-   */
   const [users, setUsers] = useState([]);
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  /*
-   * =========================================
-   * CREAR SUPERVISOR
-   * =========================================
-   */
   const [showCreateForm, setShowCreateForm] = useState(false);
-
-  /*
-   * =========================================
-   * SUPERVISOR / ENCUESTADORES
-   * =========================================
-   */
   const [showCreateSurveyorForm, setShowCreateSurveyorForm] = useState(false);
   const [surveyors, setSurveyors] = useState([]);
-
-  /*
-   * =========================================
-   * REFRESH
-   * =========================================
-   */
   const [refreshData, setRefreshData] = useState(0);
-
-  /*
-   * =========================================
-   * EVENTOS
-   * =========================================
-   */
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
-
-  /*
-   * =========================================
-   * ROL
-   * =========================================
-   */
   const role = String(currentUser?.role || "").toUpperCase();
   const isAdmin = role === "ADMIN";
   const isSupervisor = role === "SUPERVISOR";
   const isSurveyor = role === "SURVEYOR";
-
   const hasBranch = Boolean(currentUser?.branchId);
-
-  /*
-   * =========================================
-   * PESTAÑA
-   * =========================================
-   */
   const [activeTab, setActiveTab] = useState("inicio");
-
-  /*
-   * =========================================
-   * VALIDAR SESIÓN
-   * =========================================
-   */
   useEffect(() => {
     let mounted = true;
 
@@ -179,15 +100,6 @@ function UserDashboard() {
     }
 
     loadCurrentUser();
-
-    /*
-     * Al volver a la pestaña,
-     * volver a consultar el usuario.
-     *
-     * Esto ayuda a que un supervisor
-     * detecte una sede que el ADMIN
-     * acaba de asignarle.
-     */
     async function refreshCurrentUser() {
       try {
         const user = await getCurrentUser();
@@ -219,11 +131,6 @@ function UserDashboard() {
       window.removeEventListener("focus", refreshCurrentUser);
     };
   }, [navigate]);
-  /*
-   * =========================================
-   * CARGAR DATOS ADMIN
-   * =========================================
-   */
   useEffect(() => {
     if (!currentUser || !isAdmin) {
       return;
@@ -264,23 +171,11 @@ function UserDashboard() {
 
     loadAdminData();
   }, [currentUser, isAdmin, navigate, refreshData]);
-
-  /*
-   * =========================================
-   * SUPERVISORES
-   * =========================================
-   */
   const supervisors = useMemo(() => {
     return users.filter(
       (user) => String(user.role).toUpperCase() === "SUPERVISOR",
     );
   }, [users]);
-
-  /*
-   * =========================================
-   * SEDES DE CADA SUPERVISOR
-   * =========================================
-   */
   const supervisorsWithBranches = useMemo(() => {
     return supervisors.map((supervisor) => {
       const assignedBranches = branches.filter(
@@ -293,16 +188,6 @@ function UserDashboard() {
       };
     });
   }, [supervisors, branches]);
-
-  // =================================
-  // ESTADÍSTICAS
-  // =================================
-
-  /*
-   * =========================================
-   * ESTADÍSTICAS ADMIN
-   * =========================================
-   */
   const totalSupervisors = supervisors.length;
 
   const activeSupervisors = supervisors.filter((user) =>
@@ -315,32 +200,16 @@ function UserDashboard() {
     (supervisor) =>
       supervisor.branchId !== null && supervisor.branchId !== undefined,
   ).length;
-
-  /*
-   * =========================================
-   * SUPERVISORES
-   * =========================================
-   */
   const handleSupervisorCreated = () => {
     setShowCreateForm(false);
     setRefreshData((previous) => previous + 1);
   };
 
-  /*
-   * =========================================
-   * ENCUESTADOR CREADO
-   * =========================================
-   */
   const handleSurveyorCreated = () => {
     setShowCreateSurveyorForm(false);
     setRefreshData((previous) => previous + 1);
   };
 
-  /*
-   * =========================================
-   * CAMBIO ADMIN
-   * =========================================
-   */
   const handleAdminDataChange = () => {
     setRefreshData((previous) => previous + 1);
   };
@@ -637,25 +506,53 @@ function UserDashboard() {
                   </button>
                 )}
 
-                <button
-                  className={`dashboard-tab ${
-                    activeTab === "eventos" ? "active" : ""
-                  }`}
-                  type="button"
-                  onClick={() => setActiveTab("eventos")}
-                >
-                  □ Eventos
-                </button>
+                {(isAdmin || (isSupervisor && hasBranch)) && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "eventos" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("eventos")}
+                  >
+                    □ Eventos
+                  </button>
+                )}
 
-                <button
-                  className={`dashboard-tab ${
-                    activeTab === "ica" ? "active" : ""
-                  }`}
-                  type="button"
-                  onClick={() => setActiveTab("ica")}
-                >
-                  ▤ Cargar datos ICA
-                </button>
+                {(isAdmin || (isSupervisor && hasBranch)) && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "ica" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("ica")}
+                  >
+                    ▤ Cargar datos ICA
+                  </button>
+                )}
+
+                {isSurveyor && hasBranch && (
+                  <>
+                    <button
+                      className={`dashboard-tab ${
+                        activeTab === "entrevistas" ? "active" : ""
+                      }`}
+                      type="button"
+                      onClick={() => setActiveTab("entrevistas")}
+                    >
+                      ▤ Mis entrevistas
+                    </button>
+
+                    <button
+                      className={`dashboard-tab ${
+                        activeTab === "nueva-entrevista" ? "active" : ""
+                      }`}
+                      type="button"
+                      onClick={() => setActiveTab("nueva-entrevista")}
+                    >
+                      + Nueva entrevista
+                    </button>
+                  </>
+                )}
 
                 {isAdmin && (
                   <button
@@ -960,32 +857,16 @@ function UserDashboard() {
               {/* =================================
                   SURVEYOR
               ================================= */}
+              {/* MIS ENTREVISTAS */}
               {isSurveyor && hasBranch && activeTab === "entrevistas" && (
-                <section className="surveyor-home">
-                  <span className="dashboard-eyebrow">
-                    ENCUESTADOR ·{" "}
-                    {currentUser.branchName ||
-                      currentUser.branchCampus ||
-                      "Sin sede"}
-                  </span>
-
-                  <h2>Hola, {currentUser.names}</h2>
-
-                  <p>
-                    Estás cargando entrevistas para la gestión{" "}
-                    <strong>2026-II</strong>.
-                  </p>
-                </section>
+                <MyInterviews />
               )}
 
-              {/* =================================
-                  PERFIL
-              ================================= */}
+              {/* NUEVA ENTREVISTA */}
+              {isSurveyor && hasBranch && activeTab === "nueva-entrevista" && (
+                <New_interview />
+              )}
               {activeTab === "perfil" && <ProfilePanel />}
-
-              {/* =================================
-                  CERRAR SESIÓN
-              ================================= */}
               <div className="dashboard-logout">
                 <button
                   type="button"
