@@ -1,5 +1,6 @@
 -- Consolida las cargas existentes por semestre y evita crear semestres duplicados.
--- Crear primero un respaldo de las tablas involucradas; esta migracion es de ejecucion unica.
+-- Migración histórica de ejecución única; no ejecutarla automáticamente.
+-- Crear primero un respaldo de las tablas involucradas.
 
 USE `pulsodb`;
 
