@@ -73,9 +73,9 @@ function Header() {
                         Eventos
                     </NavLink>
 
-                    <NavLink to="/publications">
+                    {/* <NavLink to="/publications">
                         Publicaciones
-                    </NavLink>
+                    </NavLink> */}
 
                     <NavLink to="/about">
                         Sobre
