@@ -1,378 +1,270 @@
 import API_URL from "./api";
+import { authFetch } from "./authFetch";
 
-import {
-    authFetch
-} from "./authFetch";
+async function request(
+    path,
+    options = {},
+    fallbackMessage = "Error al procesar la solicitud"
+) {
+    const response = await authFetch(`${API_URL}${path}`, options);
 
-
-/*
- * =========================================
- * OBTENER USUARIOS
- * =========================================
- */
-
-export async function getUsers() {
-
-    const response =
-        await authFetch(
-            `${API_URL}/users`
-        );
-
-
-    const result =
-        await response
-            .json()
-            .catch(() => ({}));
-
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-
-        throw new Error(
-            result.message ||
-            "Error al obtener usuarios"
-        );
+        throw new Error(result.message || fallbackMessage);
     }
-
 
     return result;
 }
 
-
-/*
- * =========================================
- * CREAR SUPERVISOR
- * =========================================
- */
-
-export async function createSupervisor(
-    data
-) {
-
-    const response =
-        await authFetch(
-            `${API_URL}/users`,
-            {
-                method:
-                    "POST",
-
-                headers: {
-                    "Content-Type":
-                        "application/json"
-                },
-
-                body:
-                    JSON.stringify({
-                        names:
-                            data.names,
-
-                        surnames:
-                            data.surnames,
-
-                        email:
-                            data.email,
-
-                        branchId:
-                            data.branchId ?? null
-                    })
-            }
-        );
-
-
-    const result =
-        await response
-            .json()
-            .catch(() => ({}));
-
-
-    if (!response.ok) {
-
-        throw new Error(
-            result.message ||
-            "Error al crear supervisor"
-        );
-    }
-
-
-    return result;
+function jsonOptions(method, body) {
+    return {
+        method,
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+    };
 }
 
+/* =========================================
+   OBTENER USUARIOS
+========================================= */
 
-/*
- * =========================================
- * CREAR ENCUESTADOR
- * =========================================
- */
+export function getUsers() {
+    return request(
+        "/users",
+        {},
+        "Error al obtener usuarios"
+    );
+}
 
-export async function createSurveyor(
-    data
-) {
+/* =========================================
+   CREAR USUARIO
+========================================= */
 
-    const response =
-        await authFetch(
-            `${API_URL}/users/surveyors`,
-            {
-                method:
-                    "POST",
+export function createUser(data) {
+    const role = String(
+        data.role || "SUPERVISOR"
+    ).toUpperCase();
 
-                headers: {
-                    "Content-Type":
-                        "application/json"
-                },
+    return request(
+        "/users",
+        jsonOptions("POST", {
+            names: data.names,
+            surnames: data.surnames,
+            email: data.email,
+            role,
+            branchId: role === "ADMIN"
+                ? null
+                : data.branchId ?? null
+        }),
+        "Error al crear usuario"
+    );
+}
 
-                body:
-                    JSON.stringify({
-                        names:
-                            data.names,
+export function createSupervisor(data) {
+    return createUser({
+        ...data,
+        role: "SUPERVISOR"
+    });
+}
 
-                        surnames:
-                            data.surnames,
+/* =========================================
+   CREAR ENCUESTADOR
+========================================= */
 
-                        email:
-                            data.email
-                    })
-            }
-        );
-
-
-    const result =
-        await response
-            .json()
-            .catch(() => ({}));
-
-
-    if (!response.ok) {
-
-        throw new Error(
-            result.message ||
+export function createSurveyor(data, supervisorScope = true) {
+    if (supervisorScope) {
+        return request(
+            "/users/surveyors",
+            jsonOptions("POST", {
+                names: data.names,
+                surnames: data.surnames,
+                email: data.email
+            }),
             "Error al crear encuestador"
         );
     }
 
-
-    return result;
+    return createUser({
+        ...data,
+        role: "SURVEYOR"
+    });
 }
 
+/* =========================================
+   OBTENER ENCUESTADORES
+========================================= */
 
-/*
- * =========================================
- * MIS ENCUESTADORES
- * =========================================
- */
-
-export async function getSurveyors() {
-
-    const response =
-        await authFetch(
-            `${API_URL}/users/surveyors`
-        );
-
-
-    const result =
-        await response
-            .json()
-            .catch(() => ({}));
-
-
-    if (!response.ok) {
-
-        throw new Error(
-            result.message ||
-            "Error al obtener encuestadores"
-        );
-    }
-
-
-    return result;
+export function getSurveyors() {
+    return request(
+        "/users/surveyors",
+        {},
+        "Error al obtener encuestadores"
+    );
 }
 
+/* =========================================
+   ACTIVAR / DESACTIVAR USUARIO
+========================================= */
 
-/*
- * =========================================
- * ACTUALIZAR ESTADO
- * =========================================
- */
-
-export async function updateUserStatus(
+export function updateUserStatus(
     id,
-    status
+    status,
+    supervisorScope = false
 ) {
+    const normalizedStatus = String(status) === "1"
+        ? "1"
+        : "0";
 
-    const normalizedStatus =
-        String(status) === "1"
-            ? "1"
-            : "0";
+    const path = supervisorScope
+        ? `/users/surveyors/${id}/status`
+        : `/users/${id}/status`;
 
-
-    const response =
-        await authFetch(
-            `${API_URL}/users/${id}/status`,
-            {
-                method:
-                    "PATCH",
-
-                headers: {
-                    "Content-Type":
-                        "application/json"
-                },
-
-                body:
-                    JSON.stringify({
-                        status:
-                            normalizedStatus
-                    })
-            }
-        );
-
-
-    const result =
-        await response
-            .json()
-            .catch(() => ({}));
-
-
-    if (!response.ok) {
-
-        throw new Error(
-            result.message ||
-            "Error al actualizar el estado"
-        );
-    }
-
-
-    return result;
+    return request(
+        path,
+        jsonOptions("PATCH", {
+            status: normalizedStatus
+        }),
+        "Error al actualizar el estado"
+    );
 }
 
+/* =========================================
+   ACTUALIZAR SEDE DE SUPERVISOR
+========================================= */
 
-/*
- * =========================================
- * ACTUALIZAR SEDE DEL SUPERVISOR
- * =========================================
- */
+export function updateUserBranch(id, branchId) {
+    return request(
+        `/users/${id}/branch`,
+        jsonOptions("PATCH", {
+            branchId: branchId ?? null
+        }),
+        "Error al actualizar la sede"
+    );
+}
 
-export async function updateUserBranch(
+/* =========================================
+   EDITAR USUARIO
+========================================= */
+
+export function updateUser(
     id,
-    branchId
+    data,
+    supervisorScope = false
 ) {
+    const path = supervisorScope
+        ? `/users/surveyors/${id}`
+        : `/users/${id}`;
 
-    const response =
-        await authFetch(
-            `${API_URL}/users/${id}/branch`,
-            {
-                method:
-                    "PATCH",
+    const payload = {
+        names: data.names,
+        surnames: data.surnames,
+        email: data.email
+    };
 
-                headers: {
-                    "Content-Type":
-                        "application/json"
-                },
+    /*
+     * Cuando un supervisor edita a un encuestador,
+     * solo envía nombres, apellidos y correo.
+     *
+     * Cuando un administrador edita una cuenta,
+     * envía el rol y la sede únicamente si esos campos
+     * están presentes en data.
+     */
+    if (!supervisorScope) {
+        if (
+            Object.prototype.hasOwnProperty.call(
+                data,
+                "role"
+            )
+        ) {
+            payload.role = data.role;
+        }
 
-                body:
-                    JSON.stringify({
-                        branchId:
-                            branchId ?? null
-                    })
-            }
-        );
-
-
-    const result =
-        await response
-            .json()
-            .catch(() => ({}));
-
-
-    if (!response.ok) {
-
-        throw new Error(
-            result.message ||
-            "Error al actualizar la sede"
-        );
+        if (
+            Object.prototype.hasOwnProperty.call(
+                data,
+                "branchId"
+            )
+        ) {
+            payload.branchId =
+                String(data.role || "").toUpperCase() === "ADMIN"
+                    ? null
+                    : data.branchId ?? null;
+        }
     }
 
-
-    return result;
+    return request(
+        path,
+        jsonOptions("PATCH", payload),
+        "Error al actualizar usuario"
+    );
 }
 
+/* =========================================
+   ELIMINAR USUARIO
+========================================= */
 
-/*
- * =========================================
- * USUARIO ACTUAL
- * =========================================
- */
+export function removeUser(
+    id,
+    supervisorScope = false
+) {
+    const path = supervisorScope
+        ? `/users/surveyors/${id}`
+        : `/users/${id}`;
 
-export async function getCurrentUser() {
-
-    const response =
-        await authFetch(
-            `${API_URL}/users/me`
-        );
-
-
-    const result =
-        await response
-            .json()
-            .catch(() => ({}));
-
-
-    if (!response.ok) {
-
-        throw new Error(
-            result.message ||
-            "Error al obtener el perfil"
-        );
-    }
-
-
-    return result;
+    return request(
+        path,
+        {
+            method: "DELETE"
+        },
+        "Error al eliminar usuario"
+    );
 }
 
+/* =========================================
+   OBTENER PERFIL PROPIO
+========================================= */
 
-/*
- * =========================================
- * CAMBIAR PASSWORD
- * =========================================
- */
+export function getCurrentUser() {
+    return request(
+        "/users/me",
+        {},
+        "Error al obtener el perfil"
+    );
+}
 
-export async function changePassword(
+/* =========================================
+   EDITAR PERFIL PROPIO
+========================================= */
+
+export function updateMe(data) {
+    return request(
+        "/users/me",
+        jsonOptions("PATCH", {
+            names: data.names,
+            surnames: data.surnames,
+            email: data.email
+        }),
+        "Error al actualizar el perfil"
+    );
+}
+
+/* =========================================
+   CAMBIAR CONTRASEÑA
+========================================= */
+
+export function changePassword(
     currentPassword,
     newPassword
 ) {
-
-    const response =
-        await authFetch(
-            `${API_URL}/users/me/password`,
-            {
-                method:
-                    "PATCH",
-
-                headers: {
-                    "Content-Type":
-                        "application/json"
-                },
-
-                body:
-                    JSON.stringify({
-                        currentPassword,
-                        newPassword
-                    })
-            }
-        );
-
-
-    const result =
-        await response
-            .json()
-            .catch(() => ({}));
-
-
-    if (!response.ok) {
-
-        throw new Error(
-            result.message ||
-            "Error al cambiar la contraseña"
-        );
-    }
-
-
-    return result;
+    return request(
+        "/users/me/password",
+        jsonOptions("PATCH", {
+            currentPassword,
+            newPassword
+        }),
+        "Error al cambiar la contraseña"
+    );
 }

@@ -1,29 +1,26 @@
 const express = require("express");
 
-const router =
-    express.Router();
+const router = express.Router();
 
-const userController =
-    require("../controllers/userController");
+const userController = require("../controllers/userController");
 
 const {
     authenticateToken,
     requireRole
 } = require("../middleware/authMiddleware");
 
-
-/*
- * =========================================
- * PERFIL PROPIO
- * =========================================
- */
-
+// Perfil propio
 router.get(
     "/me",
     authenticateToken,
     userController.getMe
 );
 
+router.patch(
+    "/me",
+    authenticateToken,
+    userController.updateMe
+);
 
 router.patch(
     "/me/password",
@@ -31,34 +28,13 @@ router.patch(
     userController.changePassword
 );
 
-
-/*
- * =========================================
- * SUPERVISOR
- *
- * IMPORTANTE:
- * Estas rutas deben estar ANTES de /:id
- * porque "surveyors" podría interpretarse
- * como un valor para :id.
- * =========================================
- */
-
-
-/*
- * CREAR ENCUESTADOR
- */
-
+// Supervisor: solo gestiona encuestadores de su sede.
 router.post(
     "/surveyors",
     authenticateToken,
     requireRole("SUPERVISOR"),
     userController.createSurveyor
 );
-
-
-/*
- * OBTENER ENCUESTADORES DEL SUPERVISOR
- */
 
 router.get(
     "/surveyors",
@@ -67,29 +43,34 @@ router.get(
     userController.getSurveyors
 );
 
+router.patch(
+    "/surveyors/:id/status",
+    authenticateToken,
+    requireRole("SUPERVISOR"),
+    userController.updateUserStatus
+);
 
-/*
- * =========================================
- * ADMIN
- * =========================================
- */
+router.patch(
+    "/surveyors/:id",
+    authenticateToken,
+    requireRole("SUPERVISOR"),
+    userController.updateUser
+);
 
+router.delete(
+    "/surveyors/:id",
+    authenticateToken,
+    requireRole("SUPERVISOR"),
+    userController.removeUser
+);
 
-/*
- * OBTENER TODOS LOS USUARIOS
- */
-
+// Administrador: gestión completa de usuarios.
 router.get(
     "/",
     authenticateToken,
     requireRole("ADMIN"),
     userController.getUsers
 );
-
-
-/*
- * CREAR SUPERVISOR
- */
 
 router.post(
     "/",
@@ -98,22 +79,12 @@ router.post(
     userController.createUser
 );
 
-
-/*
- * ACTUALIZAR SEDE DEL SUPERVISOR
- */
-
 router.patch(
     "/:id/branch",
     authenticateToken,
     requireRole("ADMIN"),
     userController.updateUserBranch
 );
-
-
-/*
- * ACTIVAR / DESACTIVAR USUARIO
- */
 
 router.patch(
     "/:id/status",
@@ -122,12 +93,19 @@ router.patch(
     userController.updateUserStatus
 );
 
+router.patch(
+    "/:id",
+    authenticateToken,
+    requireRole("ADMIN"),
+    userController.updateUser
+);
 
-/*
- * OBTENER USUARIO POR ID
- *
- * Esta ruta va después de /surveyors.
- */
+router.delete(
+    "/:id",
+    authenticateToken,
+    requireRole("ADMIN"),
+    userController.removeUser
+);
 
 router.get(
     "/:id",
@@ -135,6 +113,5 @@ router.get(
     requireRole("ADMIN"),
     userController.getUserById
 );
-
 
 module.exports = router;
