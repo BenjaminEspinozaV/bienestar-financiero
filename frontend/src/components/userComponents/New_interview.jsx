@@ -85,8 +85,24 @@ function NuevaEntrevista() {
       return;
     }
 
-    if (respondidas !== totalPreguntas || totalPreguntas === 0) {
-      alert("Responde todas las preguntas.");
+    const preguntasObligatorias = preguntas.filter((pregunta) => {
+      // Las preguntas 26 a 30 solo son obligatorias
+      // si la persona tiene seguro de vida.
+      if (pregunta.id >= 26 && pregunta.id <= 30) {
+        return respuestas[18] === "Sí";
+      }
+
+      return true;
+    });
+
+    const faltanRespuestas = preguntasObligatorias.some((pregunta) => {
+      const respuesta = respuestas[pregunta.id];
+
+      return respuesta === undefined || respuesta === null || respuesta === "";
+    });
+
+    if (faltanRespuestas || preguntasObligatorias.length === 0) {
+      alert("Responde todas las preguntas obligatorias.");
       return;
     }
 
@@ -130,8 +146,19 @@ function NuevaEntrevista() {
       setGuardando(false);
     }
   }
-  const respondidas = Object.keys(respuestas).length;
-  const totalPreguntas = preguntas.length;
+  const preguntasVisibles = preguntas.filter((pregunta) => {
+    if (pregunta.id >= 26 && pregunta.id <= 30) {
+      return respuestas[18] === "Sí";
+    }
+
+    return true;
+  });
+
+  const respondidas = preguntasVisibles.filter(
+    (pregunta) => respuestas[pregunta.id] !== undefined,
+  ).length;
+
+  const totalPreguntas = preguntasVisibles.length;
 
   const progreso =
     totalPreguntas > 0 ? Math.round((respondidas / totalPreguntas) * 100) : 0;
@@ -192,7 +219,6 @@ function NuevaEntrevista() {
           ></div>
         </div>
       </div>
-      ```
       <div className="datos-entrevistado">
         <h3>Datos del entrevistado</h3>
         <p>Completa la información antes de comenzar el cuestionario.</p>
@@ -234,62 +260,73 @@ function NuevaEntrevista() {
             >
               <option value="">Seleccionar comuna</option>
 
-              {comunas.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
+              {comunas
+                .filter((item) => item.status?.toLowerCase() === "activo")
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
             </select>
           </div>
         </div>
       </div>
-      ```
       <div className="preguntas-ica">
-        {preguntas.map((pregunta, index) => (
-          <div
-            className={`pregunta-ica ${
-              respuestas[pregunta.id] ? "pregunta-respondida" : ""
-            }`}
-            key={pregunta.id}
-          >
-            <div className="pregunta-top">
-              <span className="numero-pregunta">
-                {String(index + 1).padStart(2, "0")}
-              </span>
+        {preguntas.map((pregunta, index) => {
+          if (
+            pregunta.id >= 26 &&
+            pregunta.id <= 30 &&
+            respuestas[18] !== "Sí"
+          ) {
+            return null;
+          }
 
-              <span className="dimension-pregunta">{pregunta.dimension}</span>
+          return (
+            <div
+              className={`pregunta-ica ${
+                respuestas[pregunta.id] ? "pregunta-respondida" : ""
+              }`}
+              key={pregunta.id}
+            >
+              <div className="pregunta-top">
+                <span className="numero-pregunta">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+
+                <span className="dimension-pregunta">{pregunta.dimension}</span>
+              </div>
+
+              <h3>{pregunta.question}</h3>
+
+              <div className="respuestas-ica">
+                {pregunta.answers.map((respuesta, respuestaIndex) => (
+                  <label
+                    className={`respuesta-ica ${
+                      respuestas[pregunta.id] === respuesta
+                        ? "respuesta-seleccionada"
+                        : ""
+                    }`}
+                    key={respuestaIndex}
+                  >
+                    <input
+                      type="radio"
+                      name={`pregunta-${pregunta.id}`}
+                      value={respuesta}
+                      checked={respuestas[pregunta.id] === respuesta}
+                      onChange={() =>
+                        seleccionarRespuesta(pregunta.id, respuesta)
+                      }
+                    />
+
+                    <span className="respuesta-radio"></span>
+
+                    <span className="respuesta-texto">{respuesta}</span>
+                  </label>
+                ))}
+              </div>
             </div>
-
-            <h3>{pregunta.question}</h3>
-
-            <div className="respuestas-ica">
-              {pregunta.answers.map((respuesta, respuestaIndex) => (
-                <label
-                  className={`respuesta-ica ${
-                    respuestas[pregunta.id] === respuesta
-                      ? "respuesta-seleccionada"
-                      : ""
-                  }`}
-                  key={respuestaIndex}
-                >
-                  <input
-                    type="radio"
-                    name={`pregunta-${pregunta.id}`}
-                    value={respuesta}
-                    checked={respuestas[pregunta.id] === respuesta}
-                    onChange={() =>
-                      seleccionarRespuesta(pregunta.id, respuesta)
-                    }
-                  />
-
-                  <span className="respuesta-radio"></span>
-
-                  <span className="respuesta-texto">{respuesta}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="entrevista-footer">
         <div>

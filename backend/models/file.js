@@ -46,7 +46,20 @@ async function getHistorialArchivos() {
   return rows;
 }
 
+async function getFileById(id) {
+  const [rows] = await db.query(
+    `SELECT id, URL, name, type, uploadedDate
+     FROM file
+     WHERE id = ?
+     LIMIT 1`,
+    [id],
+  );
+
+  return rows[0];
+}
+
 module.exports = {
   createFile,
   getHistorialArchivos,
+  getFileById
 };

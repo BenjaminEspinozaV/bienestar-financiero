@@ -7,6 +7,16 @@ import StatCard from "../../components/userComponents/StatCard";
 import AdminTable from "../../components/userComponents/AdminTable";
 import New_interview from "../../components/userComponents/New_interview";
 import MyInterviews from "../../components/userComponents/MyInterviews";
+import ClosingStatus from "../../components/userComponents/ClosingStatus";
+import ClosingRequests from "../../components/userComponents/ClosingRequests";
+import {
+  Users,
+  CalendarDays,
+  ChartNoAxesCombined,
+  ClipboardList,
+  Plus,
+  Building2,
+} from "lucide-react";
 import {
   getUsers,
   getCurrentUser,
@@ -502,7 +512,8 @@ function UserDashboard() {
                     type="button"
                     onClick={() => setActiveTab("supervisores")}
                   >
-                    ♙ Supervisores de sede
+                    <Users size={18} />
+                    <span>Supervisores de sede</span>
                   </button>
                 )}
 
@@ -514,7 +525,8 @@ function UserDashboard() {
                     type="button"
                     onClick={() => setActiveTab("eventos")}
                   >
-                    □ Eventos
+                    <CalendarDays size={18} />
+                    <span>Eventos</span>
                   </button>
                 )}
 
@@ -526,7 +538,8 @@ function UserDashboard() {
                     type="button"
                     onClick={() => setActiveTab("ica")}
                   >
-                    ▤ Cargar datos ICA
+                    <ChartNoAxesCombined size={18} />
+                    <span>Cargar datos ICA</span>
                   </button>
                 )}
 
@@ -539,7 +552,8 @@ function UserDashboard() {
                       type="button"
                       onClick={() => setActiveTab("entrevistas")}
                     >
-                      ▤ Mis entrevistas
+                      <ClipboardList size={18} />
+                      <span>Mis entrevistas</span>
                     </button>
 
                     <button
@@ -549,7 +563,8 @@ function UserDashboard() {
                       type="button"
                       onClick={() => setActiveTab("nueva-entrevista")}
                     >
-                      + Nueva entrevista
+                      <Plus size={18} />
+                      <span>Nueva entrevista</span>
                     </button>
                   </>
                 )}
@@ -562,7 +577,8 @@ function UserDashboard() {
                     type="button"
                     onClick={() => setActiveTab("private-sector")}
                   >
-                    ║ Cargar datos Sector Privado
+                    <Building2 size={18} />
+                    <span>Cargar datos Sector Privado</span>
                   </button>
                 )}
               </div>
@@ -572,8 +588,8 @@ function UserDashboard() {
               )}
 
               {/* =========================
-                  SUPERVISOR SIN SEDE
-              ========================= */}
+    SUPERVISOR SIN SEDE
+========================= */}
 
               {isSupervisor && !hasBranch && (
                 <section className="supervisor-welcome">
@@ -684,11 +700,14 @@ function UserDashboard() {
                 </>
               )}
 
-              {/* =================================
-                  ICA
-              ================================= */}
               {(isAdmin || (isSupervisor && hasBranch)) &&
-                activeTab === "ica" && <ImportarICA />}
+                activeTab === "ica" && (
+                  <>
+                    <ImportarICA />
+
+                    {isSupervisor && hasBranch && <ClosingRequests />}
+                  </>
+                )}
 
               {/* =================================
                   SUPERVISOR → ENCUESTADORES
@@ -855,18 +874,24 @@ function UserDashboard() {
                 )}
 
               {/* =================================
-                  SURVEYOR
-              ================================= */}
+    SURVEYOR
+================================= */}
+
               {/* MIS ENTREVISTAS */}
               {isSurveyor && hasBranch && activeTab === "entrevistas" && (
-                <MyInterviews />
+                <>
+                  <ClosingStatus />
+                  <MyInterviews />
+                </>
               )}
 
               {/* NUEVA ENTREVISTA */}
               {isSurveyor && hasBranch && activeTab === "nueva-entrevista" && (
                 <New_interview />
               )}
+
               {activeTab === "perfil" && <ProfilePanel />}
+
               <div className="dashboard-logout">
                 <button
                   type="button"

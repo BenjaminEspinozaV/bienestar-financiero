@@ -107,6 +107,8 @@ function DashboardICA() {
 
       const data = await response.json();
 
+      console.log("BRECHA:", data);
+
       setBrecha(data);
     } catch (error) {
       console.error(error);
@@ -135,54 +137,92 @@ function DashboardICA() {
     mujeres: Number(item.icaWomen),
     diferencia: Number(item.icaMen) - Number(item.icaWomen),
   }));
+
   const promedioConocimiento =
-    perfilesComuna.reduce((acc, item) => acc + Number(item.knowledge), 0) /
-    perfilesComuna.length;
+    perfilesComuna.length > 0
+      ? perfilesComuna.reduce(
+          (acc, item) => acc + Number(item.knowledge || 0),
+          0,
+        ) / perfilesComuna.length
+      : 0;
 
   const promedioUso =
-    perfilesComuna.reduce((acc, item) => acc + Number(item.usage), 0) /
-    perfilesComuna.length;
-
+    perfilesComuna.length > 0
+      ? perfilesComuna.reduce(
+          (acc, item) => acc + Number(item.icaUsage || 0),
+          0,
+        ) / perfilesComuna.length
+      : 0;
   const promedioEducacion =
-    perfilesComuna.reduce((acc, item) => acc + Number(item.education), 0) /
-    perfilesComuna.length;
+    perfilesComuna.length > 0
+      ? perfilesComuna.reduce(
+          (acc, item) => acc + Number(item.education || 0),
+          0,
+        ) / perfilesComuna.length
+      : 0;
 
   const promedioPrevision =
-    perfilesComuna.reduce((acc, item) => acc + Number(item.foresight), 0) /
-    perfilesComuna.length;
+    perfilesComuna.length > 0
+      ? perfilesComuna.reduce(
+          (acc, item) => acc + Number(item.foresight || 0),
+          0,
+        ) / perfilesComuna.length
+      : 0;
+
+  const promedioPredisposicion =
+    perfilesComuna.length > 0
+      ? perfilesComuna.reduce(
+          (acc, item) => acc + Number(item.predisposition || 0),
+          0,
+        ) / perfilesComuna.length
+      : 0;
 
   const dimensiones = [
     {
-      nombre: "Conocimiento",
+      nombre: "Conocimiento Técnico",
       valor: promedioConocimiento,
     },
     {
-      nombre: "Uso",
+      nombre: "Comportamiento Seguro de Vida",
       valor: promedioUso,
     },
     {
-      nombre: "Educación",
+      nombre: "Educación Asegurada",
       valor: promedioEducacion,
     },
     {
-      nombre: "Previsión",
+      nombre: "Actitud de Previsión",
       valor: promedioPrevision,
     },
+    {
+      nombre: "Predisposición y Confianza",
+      valor: promedioPredisposicion,
+    },
   ];
+
   const comunaEquilibrada = perfilesComuna
     .map((item) => {
       const valores = [
         Number(item.knowledge),
-        Number(item.usage),
+        Number(item.icaUsage),
         Number(item.education),
         Number(item.foresight),
+        Number(item.predisposition),
       ];
 
+      if (valores.some((valor) => !Number.isFinite(valor))) {
+        return null;
+      }
+
+      const maximo = Math.max(...valores);
+      const minimo = Math.min(...valores);
+
       return {
-        name: item.name,
-        diferencia: Math.max(...valores) - Math.min(...valores),
+        ...item,
+        diferencia: maximo - minimo,
       };
     })
+    .filter((item) => item !== null)
     .sort((a, b) => a.diferencia - b.diferencia)[0];
   const mayorBrecha = [...datosBrecha]
     .map((item) => ({
@@ -192,26 +232,32 @@ function DashboardICA() {
     .sort((a, b) => b.diferencia - a.diferencia)[0];
   const dimensionDebil = [...dimensiones].sort((a, b) => a.valor - b.valor)[0];
   const dimensionFuerte = [...dimensiones].sort((a, b) => b.valor - a.valor)[0];
+
   const radarData = comunaSeleccionada
     ? [
         {
-          dimension: "Conocimiento",
-          valor: Number(comunaSeleccionada.knowledge),
+          dimension: "Conocimiento Técnico",
+          valor: Number(comunaSeleccionada.knowledge || 0),
         },
         {
-          dimension: "Uso",
-          valor: Number(comunaSeleccionada.usage),
+          dimension: "Comportamiento Seguro de Vida",
+          valor: Number(comunaSeleccionada.icaUsage || 0),
         },
         {
-          dimension: "Educación",
-          valor: Number(comunaSeleccionada.education),
+          dimension: "Educación Asegurada",
+          valor: Number(comunaSeleccionada.education || 0),
         },
         {
-          dimension: "Previsión",
-          valor: Number(comunaSeleccionada.foresight),
+          dimension: "Actitud de Previsión",
+          valor: Number(comunaSeleccionada.foresight || 0),
+        },
+        {
+          dimension: "Predisposición y Confianza",
+          valor: Number(comunaSeleccionada.predisposition || 0),
         },
       ]
     : [];
+
   return (
     <>
       <Header />
@@ -223,9 +269,9 @@ function DashboardICA() {
           <h1>Dashboards del Índice de Cultura del Ahorro</h1>
 
           <p>
-            Visualización interactiva del ICA por comuna, sus 4 causas
-            estructurales (Conocimiento, Uso, Educación y Previsión) y la brecha
-            por género.
+            Visualización interactiva del ICA por comuna, sus 5 dimensiones:
+            Conocimiento, Uso, Educación, Previsión y Predisposición, y la
+            brecha por género.
           </p>
         </div>
 
@@ -365,14 +411,17 @@ function DashboardICA() {
                     </div>
 
                     <div className="perfil-card">
-                      <span>USO</span>
-                      <h3>{comunaSeleccionada.usage}</h3>
+                      <span>SEGURO DE VIDA</span>
+
+                      <h3>
+                        {Number(comunaSeleccionada.icaUsage || 0).toFixed(2)}
+                      </h3>
 
                       <div className="mini-bar">
                         <div
                           className="mini-bar-fill"
                           style={{
-                            width: `${comunaSeleccionada.usage}%`,
+                            width: `${Number(comunaSeleccionada.icaUsage || 0)}%`,
                           }}
                         />
                       </div>
@@ -401,6 +450,21 @@ function DashboardICA() {
                           className="mini-bar-fill"
                           style={{
                             width: `${comunaSeleccionada.foresight}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="perfil-card">
+                      <span>PREDISPOSICIÓN</span>
+
+                      <h3>{comunaSeleccionada.predisposition ?? 0}</h3>
+
+                      <div className="mini-bar">
+                        <div
+                          className="mini-bar-fill"
+                          style={{
+                            width: `${Number(comunaSeleccionada.predisposition || 0)}%`,
                           }}
                         />
                       </div>
@@ -512,63 +576,88 @@ function DashboardICA() {
           <h2>Insights destacados</h2>
 
           <p>
-            Hallazgos calculados en tiempo real a partir de los datos oficiales
-            del ICA. Se actualizan automáticamente cuando el administrador de
-            sede sube nuevas mediciones.
+            Hallazgos calculados a partir de los datos registrados del ICA,
+            considerando sus cinco dimensiones.
           </p>
 
           <div className="insights-cards">
+            {/* COMUNA LÍDER */}
             <div className="insight-card">
               <span className="insight-label cyan">⦿ COMUNA LÍDER</span>
 
               <p>
-                {lider?.name} encabeza el ranking con {lider?.ica} pts por
-                encima del promedio general.
+                {lider
+                  ? `${lider.name} tiene un ICA de ${Number(lider.ica).toFixed(2)} puntos.`
+                  : "No hay datos de ranking disponibles."}
               </p>
             </div>
 
+            {/* DIMENSIÓN MÁS FUERTE */}
             <div className="insight-card">
               <span className="insight-label green">
                 ↗ DIMENSIÓN MÁS FUERTE
               </span>
 
               <p>
-                {dimensionFuerte?.nombre} es la dimensión con mejor puntaje a
-                nivel general, con un promedio de{" "}
-                {dimensionFuerte?.valor.toFixed(2)} pts.
+                {dimensionFuerte
+                  ? `${dimensionFuerte.nombre}: promedio de ${Number(dimensionFuerte.valor).toFixed(2)} puntos.`
+                  : "No hay datos de dimensiones disponibles."}
               </p>
             </div>
 
+            {/* ÁREA DE OPORTUNIDAD */}
             <div className="insight-card">
               <span className="insight-label yellow">
                 ⚠ ÁREA DE OPORTUNIDAD
               </span>
 
               <p>
-                {dimensionDebil.nombre} es la dimensión más débil con{" "}
-                {dimensionDebil.valor.toFixed(2)} pts.
+                {dimensionDebil
+                  ? `${dimensionDebil.nombre}: promedio de ${Number(dimensionDebil.valor).toFixed(2)} puntos.`
+                  : "No hay datos de dimensiones disponibles."}
               </p>
             </div>
 
+            {/* BRECHA DE GÉNERO */}
             <div className="insight-card">
               <span className="insight-label purple">⌬ BRECHA DE GÉNERO</span>
 
               <p>
-                {mayorBrecha?.name} muestra la mayor brecha por género:{" "}
-                {mayorBrecha?.diferencia.toFixed(2)} pts.
+                {mayorBrecha
+                  ? `${mayorBrecha.name}: diferencia de ${Number(mayorBrecha.diferencia).toFixed(2)} puntos entre hombres y mujeres.`
+                  : "No hay datos de brecha de género disponibles."}
               </p>
             </div>
 
+            {/* COMUNA MÁS EQUILIBRADA */}
             <div className="insight-card">
               <span className="insight-label cyan">
                 ⚖ COMUNA MÁS EQUILIBRADA
               </span>
 
               <p>
-                {comunaEquilibrada?.name} presenta el perfil más homogéneo entre
-                las 4 dimensiones del ICA.
+                {comunaEquilibrada
+                  ? `${comunaEquilibrada.name} presenta la menor diferencia entre sus cinco dimensiones. `
+                  : "No hay datos suficientes para calcular la comuna más equilibrada."}
               </p>
             </div>
+          </div>
+
+          {/* VERIFICACIÓN DE LAS CINCO DIMENSIONES */}
+          <div className="insights-dimensiones">
+            <h3>Promedios por dimensión</h3>
+
+            {dimensiones.map((dimension) => (
+              <div className="insight-dimension-row" key={dimension.nombre}>
+                <span>{dimension.nombre}</span>
+
+                <strong>
+                  {Number.isFinite(Number(dimension.valor))
+                    ? Number(dimension.valor).toFixed(2)
+                    : "Sin datos"}
+                </strong>
+              </div>
+            ))}
           </div>
         </section>
       </main>

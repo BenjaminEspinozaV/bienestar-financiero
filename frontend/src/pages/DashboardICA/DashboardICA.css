@@ -457,3 +457,133 @@
   background: #22d3ee;
   border-radius: 10px;
 }
+
+.perfil-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1000px) {
+  .perfil-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+
+.perfil-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 28px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.perfil-radar {
+  width: 100%;
+  min-width: 0;
+  height: 420px;
+}
+
+.perfil-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.perfil-card {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 20px 16px;
+  overflow: hidden;
+  background: #081327;
+  border: 1px solid #1e3a5f;
+  border-radius: 15px;
+}
+
+.perfil-card span {
+  display: block;
+  color: #9cc4ff;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.perfil-card h3 {
+  margin: 16px 0 24px;
+  color: #ffffff;
+  font-size: clamp(22px, 2vw, 34px);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.mini-bar {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  background: #26364b;
+  border-radius: 10px;
+}
+
+.mini-bar-fill {
+  height: 100%;
+  background: #22d3ee;
+  border-radius: 10px;
+}
+
+@media (max-width: 1100px) {
+  .perfil-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .perfil-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .perfil-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.insights-dimensiones {
+  margin-top: 24px;
+  padding: 20px;
+  background: #081327;
+  border: 1px solid #1e3a5f;
+  border-radius: 14px;
+}
+
+.insights-dimensiones h3 {
+  margin: 0 0 14px;
+  color: #f8fafc;
+  font-size: 16px;
+}
+
+.insight-dimension-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid #1d2a40;
+}
+
+.insight-dimension-row:last-child {
+  border-bottom: none;
+}
+
+.insight-dimension-row span {
+  color: #9cc4ff;
+  font-size: 13px;
+}
+
+.insight-dimension-row strong {
+  color: #22d3ee;
+  font-size: 14px;
+}

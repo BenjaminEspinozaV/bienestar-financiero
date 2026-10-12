@@ -525,3 +525,8 @@
     text-align: left;
   }
 }
+.ica-comps .predisposicion-center {
+  grid-column: 1 / -1;
+  width: calc(50% - 10px);
+  justify-self: center;
+}
