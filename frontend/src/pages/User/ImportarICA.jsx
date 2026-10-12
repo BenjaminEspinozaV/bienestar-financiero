@@ -12,6 +12,9 @@ function ImportarICA() {
   const [gestion, setGestion] = useState("2026");
   const [fechaMedicion, setFechaMedicion] = useState("");
   const [cargandoComunas, setCargandoComunas] = useState(false);
+  const [comunasInactivas, setComunasInactivas] = useState([]);
+  const [cargandoInactivas, setCargandoInactivas] = useState(false);
+  const [detalleExpandido, setDetalleExpandido] = useState(null);
   const obtenerDatosManuales = async () => {
     try {
       setCargandoComunas(true);
@@ -217,15 +220,139 @@ function ImportarICA() {
       },
     ]);
   };
-  const eliminarComuna = (index) => {
-    const nuevasComunas = comunas.filter((_, i) => i !== index);
 
-    setComunas(nuevasComunas);
+  const restaurarComuna = async (comuna) => {
+    try {
+      const response = await fetch(
+        `http://localhost:3000/pulsoApi/communes/${comuna.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: comuna.name,
+            status: "ACTIVO",
+            Branch_id: comuna.Branch_id || 1,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "No se pudo restaurar la comuna");
+      }
+
+      await obtenerDatosManuales();
+      await obtenerComunasInactivas();
+
+      Swal.fire({
+        icon: "success",
+        title: "Comuna restaurada",
+        text: `${comuna.name} está activa nuevamente.`,
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonColor: "#22d3ee",
+      });
+    } catch (error) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: error.message,
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonColor: "#22d3ee",
+      });
+    }
   };
+  const obtenerComunasInactivas = async () => {
+    try {
+      setCargandoInactivas(true);
+
+      const response = await fetch(
+        "http://localhost:3000/pulsoApi/communes/branch/1",
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "No se pudieron cargar las comunas");
+      }
+
+      setComunasInactivas(
+        data.filter((comuna) => comuna.status === "INACTIVO"),
+      );
+    } catch (error) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: error.message,
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonColor: "#22d3ee",
+      });
+    } finally {
+      setCargandoInactivas(false);
+    }
+  };
+  const eliminarComuna = async (index) => {
+    const comuna = comunas[index];
+
+    // Si es una comuna nueva que todavía no está guardada
+    if (!comuna.id) {
+      setComunas(comunas.filter((_, i) => i !== index));
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `http://localhost:3000/pulsoApi/communes/${comuna.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: comuna.name,
+            status: "INACTIVO",
+            Branch_id: comuna.Branch_id || 1,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "No se pudo desactivar la comuna");
+      }
+
+      setComunas(comunas.filter((_, i) => i !== index));
+
+      Swal.fire({
+        icon: "success",
+        title: "Comuna desactivada",
+        text: "La comuna se desactivó correctamente.",
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonColor: "#22d3ee",
+      });
+    } catch (error) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: error.message,
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonColor: "#22d3ee",
+      });
+    }
+  };
+
   const calcularPromedio = (comuna) => {
     const valores = [
       Number(comuna.knowledge),
-      Number(comuna.usage),
+      Number(comuna.icaUsage),
       Number(comuna.education),
       Number(comuna.foresight),
     ];
@@ -393,12 +520,11 @@ function ImportarICA() {
           >
             Cargar Excel
           </button>
-
           <button
             className={`tab-btn ${modo === "manual" ? "active" : ""}`}
             onClick={() => setModo("manual")}
           >
-            Agregar manualmente
+            Carga Manual
           </button>
         </div>
         {modo === "excel" && (
@@ -442,9 +568,13 @@ function ImportarICA() {
             </label>
 
             <div className="upload-actions">
-              <button type="button" className="btn-secondary">
+              <a
+                href="/Plantilla_ICA.xlsx"
+                download="Plantilla_ICA.xlsx"
+                className="btn-secondary"
+              >
                 📄 Descargar plantilla oficial (Excel)
-              </button>
+              </a>
 
               <button
                 type="button"
@@ -515,7 +645,7 @@ function ImportarICA() {
 
                     <span>CONOCIMIENTO</span>
 
-                    <span>USO</span>
+                    <span>COMPORTAMIENTO SEGURO DE VIDA</span>
 
                     <span>EDUCACIÓN</span>
 
@@ -542,60 +672,169 @@ function ImportarICA() {
                         onChange={(e) =>
                           cambiarComuna(index, "name", e.target.value)
                         }
+                        required
+                        placeholder="Nombre de comuna"
+                        className={
+                          !comuna.name || !comuna.name.trim()
+                            ? "campo-invalido"
+                            : ""
+                        }
                       />
 
                       <input
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.01"
+                        required
                         value={comuna.knowledge ?? ""}
                         onChange={(e) =>
                           cambiarComuna(index, "knowledge", e.target.value)
                         }
+                        onBlur={(e) => {
+                          const valor = e.target.value;
+                          if (
+                            valor !== "" &&
+                            (Number(valor) < 0 || Number(valor) > 100)
+                          ) {
+                            e.target.setCustomValidity(
+                              "Ingresa un valor entre 0 y 100",
+                            );
+                          } else {
+                            e.target.setCustomValidity("");
+                          }
+                        }}
+                        onInput={(e) => e.target.setCustomValidity("")}
                       />
 
                       <input
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.01"
-                        value={comuna.usage ?? ""}
+                        required
+                        value={comuna.icaUsage ?? ""}
                         onChange={(e) =>
                           cambiarComuna(index, "usage", e.target.value)
                         }
+                        onBlur={(e) => {
+                          const valor = e.target.value;
+                          if (
+                            valor !== "" &&
+                            (Number(valor) < 0 || Number(valor) > 100)
+                          ) {
+                            e.target.setCustomValidity(
+                              "Ingresa un valor entre 0 y 100",
+                            );
+                          } else {
+                            e.target.setCustomValidity("");
+                          }
+                        }}
+                        onInput={(e) => e.target.setCustomValidity("")}
                       />
 
                       <input
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.01"
+                        required
                         value={comuna.education ?? ""}
                         onChange={(e) =>
                           cambiarComuna(index, "education", e.target.value)
                         }
+                        onBlur={(e) => {
+                          const valor = e.target.value;
+                          if (
+                            valor !== "" &&
+                            (Number(valor) < 0 || Number(valor) > 100)
+                          ) {
+                            e.target.setCustomValidity(
+                              "Ingresa un valor entre 0 y 100",
+                            );
+                          } else {
+                            e.target.setCustomValidity("");
+                          }
+                        }}
+                        onInput={(e) => e.target.setCustomValidity("")}
                       />
 
                       <input
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.01"
+                        required
                         value={comuna.foresight ?? ""}
                         onChange={(e) =>
                           cambiarComuna(index, "foresight", e.target.value)
                         }
+                        onBlur={(e) => {
+                          const valor = e.target.value;
+                          if (
+                            valor !== "" &&
+                            (Number(valor) < 0 || Number(valor) > 100)
+                          ) {
+                            e.target.setCustomValidity(
+                              "Ingresa un valor entre 0 y 100",
+                            );
+                          } else {
+                            e.target.setCustomValidity("");
+                          }
+                        }}
+                        onInput={(e) => e.target.setCustomValidity("")}
                       />
 
                       <input
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.01"
+                        required
                         value={comuna.icaMen ?? ""}
                         onChange={(e) =>
                           cambiarComuna(index, "icaMen", e.target.value)
                         }
+                        onBlur={(e) => {
+                          const valor = e.target.value;
+                          if (
+                            valor !== "" &&
+                            (Number(valor) < 0 || Number(valor) > 100)
+                          ) {
+                            e.target.setCustomValidity(
+                              "Ingresa un valor entre 0 y 100",
+                            );
+                          } else {
+                            e.target.setCustomValidity("");
+                          }
+                        }}
+                        onInput={(e) => e.target.setCustomValidity("")}
                       />
 
                       <input
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.01"
+                        required
                         value={comuna.icaWomen ?? ""}
                         onChange={(e) =>
                           cambiarComuna(index, "icaWomen", e.target.value)
                         }
+                        onBlur={(e) => {
+                          const valor = e.target.value;
+                          if (
+                            valor !== "" &&
+                            (Number(valor) < 0 || Number(valor) > 100)
+                          ) {
+                            e.target.setCustomValidity(
+                              "Ingresa un valor entre 0 y 100",
+                            );
+                          } else {
+                            e.target.setCustomValidity("");
+                          }
+                        }}
+                        onInput={(e) => e.target.setCustomValidity("")}
                       />
 
                       <button
@@ -615,6 +854,60 @@ function ImportarICA() {
                   >
                     + Agregar comuna
                   </button>
+
+                  <div className="restaurar-comunas">
+                    <h4>COMUNAS INACTIVAS</h4>
+
+                    <p className="restaurar-descripcion">
+                      Selecciona una comuna para volver a habilitarla.
+                    </p>
+
+                    <button
+                      type="button"
+                      className="btn-restaurar-abrir"
+                      onClick={obtenerComunasInactivas}
+                    >
+                      + Consultar comunas inactivas
+                    </button>
+
+                    {cargandoInactivas ? (
+                      <div className="restaurar-cargando">
+                        Cargando comunas...
+                      </div>
+                    ) : (
+                      <div className="restaurar-lista">
+                        <div className="restaurar-header">
+                          <span>COMUNA</span>
+                          <span>ESTADO</span>
+                          <span>ACCIÓN</span>
+                        </div>
+
+                        {comunasInactivas.length === 0 ? (
+                          <div className="restaurar-vacio">
+                            Consulta las comunas inactivas para mostrarlas aquí.
+                          </div>
+                        ) : (
+                          comunasInactivas.map((comuna) => (
+                            <div className="restaurar-item" key={comuna.id}>
+                              <span className="restaurar-nombre">
+                                {comuna.name}
+                              </span>
+
+                              <span className="restaurar-estado">INACTIVA</span>
+
+                              <button
+                                type="button"
+                                className="btn-restaurar"
+                                onClick={() => restaurarComuna(comuna)}
+                              >
+                                Restaurar
+                              </button>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -688,6 +981,7 @@ function ImportarICA() {
             <div className="historial-list">
               {historial.map((item) => (
                 <div key={item.id} className="historial-card">
+                  {/* INFORMACIÓN PRINCIPAL */}
                   <div className="historial-info">
                     <div className="historial-top">
                       <span className="historial-sede">Cochabamba</span>
@@ -695,29 +989,106 @@ function ImportarICA() {
                       <span className="historial-separator">·</span>
 
                       <span className="historial-date">
-                        {new Date(item.uploadedDate).toLocaleDateString(
-                          "es-ES",
-                          {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          },
-                        )}
+                        {item.uploadedDate
+                          ? new Date(item.uploadedDate).toLocaleDateString(
+                              "es-ES",
+                              {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                              },
+                            )
+                          : "Fecha no disponible"}
                       </span>
                     </div>
 
-                    <p className="historial-file">{item.name}</p>
+                    <p className="historial-file">
+                      {item.name || "Archivo no registrado"}
+                    </p>
 
                     <p className="historial-user">
                       Por {item.usuario || "Usuario no disponible"}
                     </p>
                   </div>
 
+                  {/* BOTÓN Y ESTADO */}
                   <div className="historial-actions-card">
-                    <span className="historial-ok">OK</span>
+                    <span className="historial-ok">{item.status || "OK"}</span>
 
-                    <button className="historial-link">Ver detalles</button>
+                    <button
+                      type="button"
+                      className="historial-link"
+                      onClick={() =>
+                        setDetalleExpandido(
+                          detalleExpandido === item.id ? null : item.id,
+                        )
+                      }
+                    >
+                      {detalleExpandido === item.id
+                        ? "Ocultar detalles"
+                        : "Ver detalles"}
+                    </button>
                   </div>
+
+                  {/* DETALLES DESPLEGABLES ABAJO */}
+                  {detalleExpandido === item.id && (
+                    <section className="ica-history-details">
+                      <h3>Detalles de la carga</h3>
+
+                      <dl>
+                        <div>
+                          <dt>Sede</dt>
+                          <dd>{item.sede || "Cochabamba"}</dd>
+                        </div>
+
+                        <div>
+                          <dt>Fecha de carga</dt>
+                          <dd>
+                            {item.uploadedDate
+                              ? new Date(item.uploadedDate).toLocaleString(
+                                  "es-BO",
+                                )
+                              : "No registrada"}
+                          </dd>
+                        </div>
+
+                        <div>
+                          <dt>Tipo de carga</dt>
+                          <dd>
+                            {item.name
+                              ? /\.(xlsx?|xlsm)$/i.test(item.name)
+                                ? "Excel"
+                                : "Archivo"
+                              : "No registrado"}
+                          </dd>
+                        </div>
+
+                        <div>
+                          <dt>Archivo</dt>
+                          <dd>{item.name || "No registrado"}</dd>
+                        </div>
+
+                        <div>
+                          <dt>Responsable</dt>
+                          <dd>{item.usuario || "Usuario no disponible"}</dd>
+                        </div>
+
+                        <div>
+                          <dt>Estado</dt>
+                          <dd>{item.status || "Registrado"}</dd>
+                        </div>
+
+                        <div>
+                          <dt>Registros procesados</dt>
+                          <dd>
+                            {item.cantidad_filas ??
+                              item.cantidadFilas ??
+                              "No disponible"}
+                          </dd>
+                        </div>
+                      </dl>
+                    </section>
+                  )}
                 </div>
               ))}
             </div>

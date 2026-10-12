@@ -22,7 +22,10 @@ const upload = multer({
   },
 });
 
-const { authenticateToken } = require("../middleware/authMiddleware");
+const {
+  authenticateToken,
+  requireRole,
+} = require("../middleware/authMiddleware");
 
 router.post(
   "/importar",
@@ -43,10 +46,6 @@ router.post("/manual", icaController.guardarDatosManuales);
 
 router.get("/historial", icaController.obtenerHistorial);
 
-router.get("/questions", icaController.obtenerPreguntasICA);
-
-router.post("/entrevista", authenticateToken, icaController.guardarEntrevista);
-
-router.get("/mis-entrevistas", authenticateToken, icaController.obtenerMisEntrevistas);
+router.get("/archivo/:id/descargar",authenticateToken,icaController.descargarArchivo,);
 
 module.exports = router;

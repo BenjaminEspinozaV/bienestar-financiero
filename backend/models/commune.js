@@ -2,7 +2,7 @@ const db = require("../config/db");
 
 // Obtener todas las comunas
 async function getAllCommunes() {
-    const [rows] = await db.query(`
+  const [rows] = await db.query(`
         SELECT
             id,
             name,
@@ -13,12 +13,13 @@ async function getAllCommunes() {
         ORDER BY id DESC
     `);
 
-    return rows;
+  return rows;
 }
 
 // Obtener comuna por ID
 async function getCommuneById(id) {
-    const [rows] = await db.query(`
+  const [rows] = await db.query(
+    `
         SELECT
             id,
             name,
@@ -27,12 +28,14 @@ async function getCommuneById(id) {
             Branch_id
         FROM commune
         WHERE id = ?
-    `, [id]);
+    `,
+    [id],
+  );
 
-    return rows[0];
+  return rows[0];
 }
 
-// Obtener comunas de una sede específica
+// Obtener comunas activas de una sede específica
 async function getCommunesByBranch(branchId) {
     const [rows] = await db.query(`
         SELECT
@@ -51,56 +54,61 @@ async function getCommunesByBranch(branchId) {
 
 // Crear comuna
 async function createCommune(name, status, branchId) {
-    const [result] = await db.query(`
+  const [result] = await db.query(
+    `
         INSERT INTO commune (
             name,
             status,
             Branch_id
         )
         VALUES (?, ?, ?)
-    `, [
-        name,
-        status,
-        branchId
-    ]);
+    `,
+    [name, status, branchId],
+  );
 
-    return result.insertId;
+  return result.insertId;
 }
 
 // Actualizar comuna
 async function updateCommune(id, name, status, branchId) {
-    const [result] = await db.query(`
+  const [result] = await db.query(
+    `
         UPDATE commune
         SET
             name = ?,
             status = ?,
             Branch_id = ?
         WHERE id = ?
-    `, [
-        name,
-        status,
-        branchId,
-        id
-    ]);
+    `,
+    [name, status, branchId, id],
+  );
 
-    return result.affectedRows;
+  return result.affectedRows;
 }
 
 // Eliminar comuna
 async function deleteCommune(id) {
-    const [result] = await db.query(`
+  const [result] = await db.query(
+    `
         DELETE FROM commune
         WHERE id = ?
-    `, [id]);
+    `,
+    [id],
+  );
 
-    return result.affectedRows;
+  return result.affectedRows;
+}
+
+async function updateCommuneStatus(id, status) {
+  await db.query("UPDATE commune SET status = ? WHERE id = ?", [status, id]);
 }
 
 module.exports = {
-    getAllCommunes,
-    getCommuneById,
-    getCommunesByBranch,
-    createCommune,
-    updateCommune,
-    deleteCommune
+  getAllCommunes,
+  getCommuneById,
+  getCommunesByBranch,
+  createCommune,
+  updateCommune,
+  deleteCommune,
+  updateCommuneStatus,
 };

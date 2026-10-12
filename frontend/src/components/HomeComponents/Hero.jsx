@@ -1,7 +1,6 @@
 function Hero() {
   return (
     <section className="hero">
-
       <div className="hero-badge">
         <span>✦</span>
         ÍNDICE ICA — GESTIÓN 2026
@@ -22,8 +21,7 @@ function Hero() {
       </p>
 
       <div className="hero-buttons">
-
-        <a href="#" className="btn btn-primary">
+        <a href="/private-sector" className="btn btn-primary">
           <span>
             Explorar gráficos del Sector
             <br />
@@ -44,7 +42,7 @@ function Hero() {
           </svg>
         </a>
 
-        <a href="#" className="btn btn-secondary">
+        <a href="/ica" className="btn btn-secondary">
           <span>
             Explorar gráficos del
             <br />
@@ -64,17 +62,14 @@ function Hero() {
             <path d="M5 12h14M12 5l7 7-7 7" />
           </svg>
         </a>
-
-        <a href="#" className="btn btn-tertiary">
+        <a href="/methodology" className="btn btn-tertiary">
           <span>
             Ver
             <br />
             metodología
           </span>
         </a>
-
       </div>
-
     </section>
   );
 }

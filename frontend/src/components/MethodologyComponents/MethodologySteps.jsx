@@ -12,7 +12,7 @@ function MethodologySteps({ type }) {
           <p>
             {type === 'ice'
               ? 'Encuesta semestral a 41 empresas exportadoras bolivianas registradas en el observatorio.'
-              : 'Encuestadores en las 6 comunas de Cochabamba levantan datos sobre cultura del ahorro.'}
+              : 'Se recopilan datos del ICA mediante planillas Excel y entrevistas realizadas en las comunas.'}
           </p>
         </div>
 
@@ -23,18 +23,18 @@ function MethodologySteps({ type }) {
           <p>
             {type === 'ice'
               ? 'Depuración por rubro, filtrado de outliers y estandarización de escalas Likert.'
-              : 'Depuración, imputación de valores faltantes y ponderación por muestra comunal.'}
+              : 'Se organizan los registros por comuna y periodo, y se calculan los promedios de las encuestas válidas.'}
           </p>
         </div>
 
         <div className="meth-step-card">
           <span className="step-num">PASO 3</span>
-          <h4>Calcular</h4>
+          <h4>Combinar y calcular</h4>
 
           <p>
             {type === 'ice'
               ? 'Cálculo del ICE (Índice de Confianza Exportadora) ponderando propensión, expectativas y barreras.'
-              : 'Cálculo del ICA por comuna a partir de las 4 dimensiones estructurales.'}
+              : 'Se combinan los valores del Excel y las encuestas con el mismo peso. Después, se calcula el ICA con cinco dimensiones ponderadas.'}
           </p>
         </div>
 
@@ -45,7 +45,7 @@ function MethodologySteps({ type }) {
           <p>
             {type === 'ice'
               ? 'Publicación semestral en dashboards abiertos con desagregación por dimensión.'
-              : 'Agregación por comuna y publicación en dashboards abiertos con brecha por género.'}
+              : 'Los resultados se presentan en dashboards por comuna, con indicadores por dimensión y brecha de género.'}
           </p>
         </div>
 

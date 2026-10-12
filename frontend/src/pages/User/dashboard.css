@@ -1681,3 +1681,23 @@
     }
 
 }
+
+.supervisor-welcome {
+  margin-top: 32px;
+}
+.dashboard-tabs {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 32px !important;
+  width: 100%;
+}
+
+.dashboard-tabs .dashboard-tab {
+  flex: 0 0 auto;
+  width: auto;
+  margin-right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

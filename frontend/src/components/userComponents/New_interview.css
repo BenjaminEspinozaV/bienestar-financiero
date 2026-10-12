@@ -490,3 +490,7 @@
         grid-template-columns: 1fr;
     }
 }
+
+.nueva-entrevista .entrevista-header {
+  margin-top: 32px;
+}

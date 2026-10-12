@@ -36,18 +36,83 @@ async function createICAGender(
 
 async function getBrecha() {
   const [rows] = await db.query(`
-        SELECT
-            c.name,
-            g.icaMen,
-            g.icaWomen
-        FROM icagender g
-        INNER JOIN commune c
-            ON c.id = g.Commune_id
-        ORDER BY c.name
-    `);
+    SELECT
+      c.name,
+      g.quarter,
+
+      ROUND(
+        CASE
+          WHEN r.totalHombres > 0
+          THEN (g.icaMen + r.promedioHombres) / 2
+          ELSE g.icaMen
+        END,
+        2
+      ) AS icaMen,
+
+      ROUND(
+        CASE
+          WHEN r.totalMujeres > 0
+          THEN (g.icaWomen + r.promedioMujeres) / 2
+          ELSE g.icaWomen
+        END,
+        2
+      ) AS icaWomen
+
+    FROM icagender g
+
+    INNER JOIN commune c
+      ON c.id = g.Commune_id
+
+    LEFT JOIN (
+      SELECT
+        i.id AS icaDataId,
+
+        COUNT(
+          CASE WHEN LOWER(r.gender) IN ('masculino', 'hombre', 'm') 
+          THEN 1 END
+        ) AS totalHombres,
+
+        AVG(
+          CASE WHEN LOWER(r.gender) IN ('masculino', 'hombre', 'm')
+          THEN r.icaScore END
+        ) AS promedioHombres,
+
+        COUNT(
+          CASE WHEN LOWER(r.gender) IN ('femenino', 'mujer', 'f')
+          THEN 1 END
+        ) AS totalMujeres,
+
+        AVG(
+          CASE WHEN LOWER(r.gender) IN ('femenino', 'mujer', 'f')
+          THEN r.icaScore END
+        ) AS promedioMujeres
+
+      FROM respondent r
+      INNER JOIN icadata i
+        ON i.id = r.fkIcaData
+      WHERE r.icaScore IS NOT NULL
+      GROUP BY i.id
+    ) r
+      ON r.icaDataId = (
+        SELECT i.id
+        FROM icadata i
+        WHERE i.Commune_id = g.Commune_id
+          AND i.quarter = g.quarter
+        LIMIT 1
+      )
+
+    WHERE c.status = 'ACTIVO'
+  AND g.quarter = CONCAT(
+    YEAR(CURDATE()),
+    '-Q',
+    QUARTER(CURDATE())
+  )
+ORDER BY c.name
+  `);
 
   return rows;
 }
+
 async function getICAGenderByCommuneAndQuarter(communeId, quarter) {
   const [rows] = await db.query(
     `

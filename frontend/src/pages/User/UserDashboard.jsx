@@ -1,838 +1,914 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-
+import CreateSupervisorForm from "../../components/userComponents/CreateSupervisorForm";
+import CreateSurveyorForm from "../../components/userComponents/CreateSurveyorForm";
 import ProfilePanel from "../../components/userComponents/ProfilePanel";
-import UserManagementForm from "../../components/userComponents/UserManagementForm";
-import UserManagementTable from "../../components/userComponents/UserManagementTable";
 import StatCard from "../../components/userComponents/StatCard";
+import AdminTable from "../../components/userComponents/AdminTable";
 import New_interview from "../../components/userComponents/New_interview";
 import MyInterviews from "../../components/userComponents/MyInterviews";
-
+import ClosingStatus from "../../components/userComponents/ClosingStatus";
+import ClosingRequests from "../../components/userComponents/ClosingRequests";
 import {
-    getUsers,
-    getCurrentUser,
-    getSurveyors
+  Users,
+  CalendarDays,
+  ChartNoAxesCombined,
+  ClipboardList,
+  Plus,
+  Building2,
+} from "lucide-react";
+import {
+  getUsers,
+  getCurrentUser,
+  getSurveyors,
 } from "../../services/userService";
-
 import { getBranches } from "../../services/branchService";
-
+import EventForm from "../../components/EventsComponents/EventForm";
+import EventTable from "../../components/EventsComponents/EventTable";
 import {
-    getEvents,
-    createEvent,
-    updateEvent,
-    deleteEvent
+  getEvents,
+  createEvent,
+  updateEvent,
+  deleteEvent,
 } from "../../services/eventService";
-
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import ImportarICA from "./ImportarICA";
 import PrivateSectorUpload from "../PrivateSectorUpload/PrivateSectorUpload";
-import EventForm from "../../components/EventsComponents/EventForm";
-import EventTable from "../../components/EventsComponents/EventTable";
 
 import "./dashboard.css";
-import "../../components/userComponents/userManagement.css";
 
 function isActiveStatus(status) {
-    return String(status) === "1";
+  return String(status) === "1";
 }
 
 function UserDashboard() {
-    const navigate = useNavigate();
-
-    const [currentUser, setCurrentUser] = useState(null);
-    const [sessionLoading, setSessionLoading] = useState(true);
-
-    const [users, setUsers] = useState([]);
-    const [branches, setBranches] = useState([]);
-    const [surveyors, setSurveyors] = useState([]);
-
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
-
-    const [showUserForm, setShowUserForm] = useState(false);
-    const [refreshData, setRefreshData] = useState(0);
-
-    const [events, setEvents] = useState([]);
-    const [eventsLoading, setEventsLoading] = useState(false);
-    const [editingEvent, setEditingEvent] = useState(null);
-
-    const [activeTab, setActiveTab] = useState("inicio");
-    const [adminRoleTab, setAdminRoleTab] = useState("SUPERVISOR");
-
-    const role = String(currentUser?.role || "").toUpperCase();
-
-    const isAdmin = role === "ADMIN";
-    const isSupervisor = role === "SUPERVISOR";
-    const isSurveyor = role === "SURVEYOR";
-    const hasBranch = Boolean(currentUser?.branchId);
-
-    useEffect(() => {
-        let mounted = true;
-
-        async function loadCurrentUser() {
-            const token = localStorage.getItem("token");
-
-            if (!token) {
-                localStorage.removeItem("user");
-                navigate("/login", { replace: true });
-                return;
-            }
-
-            try {
-                setSessionLoading(true);
-
-                const user = await getCurrentUser();
-
-                if (!mounted) return;
-
-                localStorage.setItem("user", JSON.stringify(user));
-                setCurrentUser(user);
-
-                const currentRole = String(user.role || "").toUpperCase();
-
-                if (currentRole === "ADMIN") {
-                    setActiveTab("usuarios");
-                } else if (currentRole === "SUPERVISOR") {
-                    setActiveTab(user.branchId ? "encuestadores" : "inicio");
-                } else if (currentRole === "SURVEYOR") {
-                    setActiveTab(user.branchId ? "entrevistas" : "inicio");
-                }
-            } catch (requestError) {
-                console.error("Error validando usuario:", requestError);
-
-                const message = requestError.message || "No se pudo validar la sesión.";
-
-                if (
-                    /token requerido|token inválido|token expirado|usuario no encontrado|cuenta no está activa|usuario está inactivo|usuario está inactiva/i.test(message)
-                ) {
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("user");
-                    navigate("/login", { replace: true });
-                } else if (mounted) {
-                    setError(message);
-                }
-            } finally {
-                if (mounted) setSessionLoading(false);
-            }
-        }
-
-        loadCurrentUser();
-
-        async function refreshCurrentUser() {
-            try {
-                const user = await getCurrentUser();
-
-                if (!mounted) return;
-
-                const cached = localStorage.getItem("user");
-                const cachedUser = cached ? JSON.parse(cached) : null;
-
-                if (
-                    !cachedUser ||
-                    Number(cachedUser.id) !== Number(user.id) ||
-                    cachedUser.role !== user.role ||
-                    cachedUser.branchId !== user.branchId ||
-                    cachedUser.names !== user.names ||
-                    cachedUser.surnames !== user.surnames ||
-                    cachedUser.email !== user.email
-                ) {
-                    localStorage.setItem("user", JSON.stringify(user));
-                    setCurrentUser(user);
-                }
-            } catch (requestError) {
-                console.error("Error actualizando sesión:", requestError);
-
-                if (
-                    /token requerido|token inválido|token expirado|usuario no encontrado|cuenta no está activa|usuario está inactivo|usuario está inactiva/i.test(requestError.message || "")
-                ) {
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("user");
-                    navigate("/login", { replace: true });
-                }
-            }
-        }
-
-        window.addEventListener("focus", refreshCurrentUser);
-
-        return () => {
-            mounted = false;
-            window.removeEventListener("focus", refreshCurrentUser);
-        };
-    }, [navigate]);
-
-    useEffect(() => {
-        if (!currentUser || !isAdmin) return undefined;
-
-        let mounted = true;
-
-        async function loadAdminData() {
-            try {
-                setLoading(true);
-                setError("");
-
-                const [usersData, branchesData] = await Promise.all([
-                    getUsers(),
-                    getBranches()
-                ]);
-
-                if (!mounted) return;
-
-                setUsers(Array.isArray(usersData) ? usersData : []);
-                setBranches(Array.isArray(branchesData) ? branchesData : []);
-            } catch (requestError) {
-                console.error("Error cargando datos del administrador:", requestError);
-
-                const message =
-                    requestError.message ||
-                    "No se pudieron cargar los datos del administrador.";
-
-                if (
-                    /token requerido|token inválido|token expirado|no autorizado/i.test(message)
-                ) {
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("user");
-                    navigate("/login", { replace: true });
-                    return;
-                }
-
-                if (mounted) setError(message);
-            } finally {
-                if (mounted) setLoading(false);
-            }
-        }
-
-        loadAdminData();
-
-        return () => {
-            mounted = false;
-        };
-    }, [currentUser, isAdmin, navigate, refreshData]);
-
-    useEffect(() => {
-        if (!currentUser || !isSupervisor || !hasBranch) {
-            setSurveyors([]);
-            return undefined;
-        }
-
-        let mounted = true;
-
-        async function loadSurveyors() {
-            try {
-                const data = await getSurveyors();
-
-                if (mounted) {
-                    setSurveyors(Array.isArray(data) ? data : []);
-                }
-            } catch (requestError) {
-                console.error("Error cargando encuestadores:", requestError);
-            }
-        }
-
-        loadSurveyors();
-
-        return () => {
-            mounted = false;
-        };
-    }, [currentUser, isSupervisor, hasBranch, refreshData]);
-
-    useEffect(() => {
-        const canLoadEvents = isAdmin || (isSupervisor && hasBranch);
-
-        if (!canLoadEvents) {
-            setEvents([]);
-            return undefined;
-        }
-
-        let mounted = true;
-
-        async function loadEvents() {
-            try {
-                setEventsLoading(true);
-
-                const data = await getEvents();
-
-                if (mounted) {
-                    setEvents(Array.isArray(data) ? data : []);
-                }
-            } catch (requestError) {
-                console.error("Error cargando eventos:", requestError);
-            } finally {
-                if (mounted) setEventsLoading(false);
-            }
-        }
-
-        loadEvents();
-
-        return () => {
-            mounted = false;
-        };
-    }, [isAdmin, isSupervisor, hasBranch, refreshData]);
-
-    const filteredAdminUsers = useMemo(
-        () => users.filter(
-            user => String(user.role || "").toUpperCase() === adminRoleTab
-        ),
-        [users, adminRoleTab]
-    );
-
-    const activeAdminUsers = filteredAdminUsers.filter(
-        user => isActiveStatus(user.status)
-    ).length;
-
-    const inactiveAdminUsers =
-        filteredAdminUsers.filter(user => String(user.status) === "0").length;
-
-    const coveredBranches = filteredAdminUsers.filter(
-        user =>
-            adminRoleTab === "SUPERVISOR" &&
-            user.branchId !== null &&
-            user.branchId !== undefined
-    ).length;
-
-    function refreshUserData() {
-        setShowUserForm(false);
-        setRefreshData(previous => previous + 1);
-    }
-
-    async function handleEventCreated(eventData) {
-        try {
-            const newEvent = await createEvent(eventData);
-            setEvents(current => [...current, newEvent]);
-        } catch (requestError) {
-            console.error("Error creando evento:", requestError);
-            window.alert(requestError.message || "No se pudo crear el evento.");
-        }
-    }
-
-    async function handleEventDelete(id) {
-        if (!window.confirm("¿Estás seguro de eliminar este evento?")) return;
-
-        try {
-            await deleteEvent(id);
-
-            setEvents(current =>
-                current.filter(event => Number(event.id) !== Number(id))
-            );
-        } catch (requestError) {
-            console.error("Error eliminando evento:", requestError);
-            window.alert(requestError.message || "No se pudo eliminar el evento.");
-        }
-    }
-
-    function handleEventEdit(event) {
-        setEditingEvent(event);
-
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth"
-        });
-    }
-
-    async function handleEventUpdated(id, eventData) {
-        try {
-            const updatedEvent = await updateEvent(id, eventData);
-
-            setEvents(current =>
-                current.map(event =>
-                    Number(event.id) === Number(id) ? updatedEvent : event
-                )
-            );
-
-            setEditingEvent(null);
-        } catch (requestError) {
-            console.error("Error actualizando evento:", requestError);
-            window.alert(requestError.message || "No se pudo actualizar el evento.");
-        }
-    }
-
-    function handleLogout() {
-        localStorage.removeItem("token");
+  const navigate = useNavigate();
+  const [currentUser, setCurrentUser] = useState(null);
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [users, setUsers] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCreateSurveyorForm, setShowCreateSurveyorForm] = useState(false);
+  const [surveyors, setSurveyors] = useState([]);
+  const [refreshData, setRefreshData] = useState(0);
+  const [events, setEvents] = useState([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(null);
+  const role = String(currentUser?.role || "").toUpperCase();
+  const isAdmin = role === "ADMIN";
+  const isSupervisor = role === "SUPERVISOR";
+  const isSurveyor = role === "SURVEYOR";
+  const hasBranch = Boolean(currentUser?.branchId);
+  const [activeTab, setActiveTab] = useState("inicio");
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadCurrentUser() {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
         localStorage.removeItem("user");
-
         navigate("/login", { replace: true });
+        return;
+      }
+
+      try {
+        setSessionLoading(true);
+
+        const user = await getCurrentUser();
+
+        if (!mounted) {
+          return;
+        }
+
+        localStorage.setItem("user", JSON.stringify(user));
+        setCurrentUser(user);
+
+        const userRole = String(user.role || "").toUpperCase();
+
+        if (userRole === "ADMIN") {
+          setActiveTab("supervisores");
+        } else if (userRole === "SUPERVISOR") {
+          setActiveTab(user.branchId ? "encuestadores" : "inicio");
+        } else if (userRole === "SURVEYOR") {
+          setActiveTab(user.branchId ? "entrevistas" : "inicio");
+        }
+      } catch (error) {
+        console.error("Error validando usuario:", error);
+
+        if (mounted) {
+          setError(error.message || "No se pudo validar la sesión.");
+        }
+      } finally {
+        if (mounted) {
+          setSessionLoading(false);
+        }
+      }
     }
 
-    if (sessionLoading) {
-        return (
-            <>
-                <Header />
+    loadCurrentUser();
+    async function refreshCurrentUser() {
+      try {
+        const user = await getCurrentUser();
 
-                <main className="dashboard-page">
-                    <div className="dashboard-container">
-                        <p className="dashboard-loading">Verificando sesión...</p>
-                    </div>
-                </main>
+        if (!mounted) {
+          return;
+        }
 
-                <Footer />
-            </>
-        );
+        const usuarioActual = JSON.parse(localStorage.getItem("user"));
+
+        if (
+          !usuarioActual ||
+          usuarioActual.id !== user.id ||
+          usuarioActual.branchId !== user.branchId ||
+          usuarioActual.role !== user.role
+        ) {
+          localStorage.setItem("user", JSON.stringify(user));
+          setCurrentUser(user);
+        }
+      } catch (error) {
+        console.error("Error actualizando sesión:", error);
+      }
     }
 
-    if (error && !currentUser) {
-        return (
-            <>
-                <Header />
+    window.addEventListener("focus", refreshCurrentUser);
 
-                <main className="dashboard-page">
-                    <div className="dashboard-container">
-                        <div className="dashboard-error">{error}</div>
-                    </div>
-                </main>
-
-                <Footer />
-            </>
-        );
+    return () => {
+      mounted = false;
+      window.removeEventListener("focus", refreshCurrentUser);
+    };
+  }, [navigate]);
+  useEffect(() => {
+    if (!currentUser || !isAdmin) {
+      return;
     }
 
-    return (
-        <>
-            <Header />
+    async function loadAdminData() {
+      try {
+        setLoading(true);
+        setError("");
 
-            <main className="dashboard-page">
-                <div className="dashboard-container">
+        const [usersData, branchesData] = await Promise.all([
+          getUsers(),
+          getBranches(),
+        ]);
 
-                    {loading && isAdmin && (
-                        <p className="dashboard-loading">
-                            Cargando información...
-                        </p>
-                    )}
+        setUsers(usersData);
+        setBranches(branchesData);
+      } catch (error) {
+        console.error(error);
 
-                    {!loading && error && isAdmin && (
-                        <div className="dashboard-error">{error}</div>
-                    )}
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar los datos del administrador.";
 
-                    {(!isAdmin || !loading) && !error && currentUser && (
-                        <>
-                            <section className="dashboard-header">
-                                <div>
-                                    <span className="dashboard-eyebrow">
-                                        {isAdmin
-                                            ? "PANEL ADMINISTRADOR"
-                                            : isSupervisor
-                                                ? hasBranch
-                                                    ? `PANEL SUPERVISOR · ${currentUser.branchName || "Sede asignada"}`
-                                                    : "PANEL SUPERVISOR"
-                                                : hasBranch
-                                                    ? `ENCUESTADOR · ${currentUser.branchName || "Sede asignada"}`
-                                                    : "ENCUESTADOR"}
-                                    </span>
+        if (/token requerido|token inválido|token expirado/i.test(message)) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("user");
+          navigate("/login", { replace: true });
+          return;
+        }
 
-                                    <h1>
-                                        {isAdmin
-                                            ? "Panel del administrador"
-                                            : isSupervisor
-                                                ? "Panel del supervisor"
-                                                : "Panel del encuestador"}
-                                    </h1>
+        setError(message);
+      } finally {
+        setLoading(false);
+      }
+    }
 
-                                    <p>
-                                        {isAdmin
-                                            ? "Gestiona las cuentas de usuario, las sedes y los módulos del sistema."
-                                            : isSupervisor
-                                                ? "Gestiona los encuestadores de tu sede y consulta los módulos disponibles."
-                                                : "Consulta tus entrevistas y administra tu perfil."}
-                                    </p>
-                                </div>
-
-                                <div className="dashboard-header-actions">
-                                    <button
-                                        className="open-data-button"
-                                        type="button"
-                                        onClick={() => navigate("/datos-abiertos")}
-                                    >
-                                        Ver módulo Datos Abiertos ↗
-                                    </button>
-
-                                    <button
-                                        className="open-data-button"
-                                        type="button"
-                                        onClick={() => setActiveTab("perfil")}
-                                    >
-                                        Mi perfil
-                                    </button>
-                                </div>
-                            </section>
-
-                            <div className="dashboard-tabs">
-                                {isAdmin && (
-                                    <button
-                                        className={`dashboard-tab ${activeTab === "usuarios" ? "active" : ""}`}
-                                        type="button"
-                                        onClick={() => setActiveTab("usuarios")}
-                                    >
-                                        Gestión de usuarios
-                                    </button>
-                                )}
-
-                                {(isAdmin || (isSupervisor && hasBranch)) && (
-                                    <button
-                                        className={`dashboard-tab ${activeTab === "eventos" ? "active" : ""}`}
-                                        type="button"
-                                        onClick={() => setActiveTab("eventos")}
-                                    >
-                                        Eventos
-                                    </button>
-                                )}
-
-                                {(isAdmin || (isSupervisor && hasBranch)) && (
-                                    <button
-                                        className={`dashboard-tab ${activeTab === "ica" ? "active" : ""}`}
-                                        type="button"
-                                        onClick={() => setActiveTab("ica")}
-                                    >
-                                        Cargar datos ICA
-                                    </button>
-                                )}
-
-                                {isAdmin && (
-                                    <button
-                                        className={`dashboard-tab ${activeTab === "private-sector" ? "active" : ""}`}
-                                        type="button"
-                                        onClick={() => setActiveTab("private-sector")}
-                                    >
-                                        Cargar datos Sector Privado
-                                    </button>
-                                )}
-
-                                {isSupervisor && hasBranch && (
-                                    <button
-                                        className={`dashboard-tab ${activeTab === "encuestadores" ? "active" : ""}`}
-                                        type="button"
-                                        onClick={() => setActiveTab("encuestadores")}
-                                    >
-                                        Mis encuestadores
-                                    </button>
-                                )}
-
-                                {isSurveyor && hasBranch && (
-                                    <>
-                                        <button
-                                            className={`dashboard-tab ${activeTab === "entrevistas" ? "active" : ""}`}
-                                            type="button"
-                                            onClick={() => setActiveTab("entrevistas")}
-                                        >
-                                            Mis entrevistas
-                                        </button>
-
-                                        <button
-                                            className={`dashboard-tab ${activeTab === "nueva-entrevista" ? "active" : ""}`}
-                                            type="button"
-                                            onClick={() => setActiveTab("nueva-entrevista")}
-                                        >
-                                            Nueva entrevista
-                                        </button>
-                                    </>
-                                )}
-
-                                <button
-                                    className={`dashboard-tab ${activeTab === "perfil" ? "active" : ""}`}
-                                    type="button"
-                                    onClick={() => setActiveTab("perfil")}
-                                >
-                                    Mi perfil
-                                </button>
-                            </div>
-
-                            {isAdmin && activeTab === "usuarios" && (
-                                <section className="user-management-dashboard-section">
-                                    <div
-                                        className="user-management-role-tabs"
-                                        role="tablist"
-                                        aria-label="Filtrar usuarios por rol"
-                                    >
-                                        {[
-                                            ["ADMIN", "Administradores"],
-                                            ["SUPERVISOR", "Supervisores"],
-                                            ["SURVEYOR", "Encuestadores"]
-                                        ].map(([value, label]) => (
-                                            <button
-                                                key={value}
-                                                type="button"
-                                                role="tab"
-                                                aria-selected={adminRoleTab === value}
-                                                className={`user-management-role-tab ${adminRoleTab === value ? "active" : ""}`}
-                                                onClick={() => {
-                                                    setAdminRoleTab(value);
-                                                    setShowUserForm(false);
-                                                }}
-                                            >
-                                                {label}
-                                            </button>
-                                        ))}
-                                    </div>
-
-                                    <section className="stats-grid">
-                                        <StatCard
-                                            title="TOTAL DE CUENTAS"
-                                            value={filteredAdminUsers.length}
-                                        />
-
-                                        <StatCard
-                                            title="ACTIVOS"
-                                            value={activeAdminUsers}
-                                            variant="green"
-                                        />
-
-                                        <StatCard
-                                            title="INACTIVOS"
-                                            value={inactiveAdminUsers}
-                                            variant="yellow"
-                                        />
-
-                                        <StatCard
-                                            title={
-                                                adminRoleTab === "ADMIN"
-                                                    ? "SEDE NO REQUERIDA"
-                                                    : adminRoleTab === "SUPERVISOR"
-                                                        ? "SEDES ASIGNADAS"
-                                                        : "ENCUESTADORES CON SEDE"
-                                            }
-                                            value={
-                                                adminRoleTab === "ADMIN"
-                                                    ? "—"
-                                                    : adminRoleTab === "SUPERVISOR"
-                                                        ? coveredBranches
-                                                        : filteredAdminUsers.filter(
-                                                            user =>
-                                                                user.branchId !== null &&
-                                                                user.branchId !== undefined
-                                                        ).length
-                                            }
-                                            variant="cyan"
-                                        />
-                                    </section>
-
-                                    <div className="admin-actions">
-                                        <button
-                                            className="new-admin-button"
-                                            type="button"
-                                            onClick={() => setShowUserForm(shown => !shown)}
-                                        >
-                                            {showUserForm
-                                                ? "Cancelar creación"
-                                                : `+ Nuevo ${adminRoleTab === "ADMIN"
-                                                    ? "administrador"
-                                                    : adminRoleTab === "SUPERVISOR"
-                                                        ? "supervisor"
-                                                        : "encuestador"}`}
-                                        </button>
-                                    </div>
-
-                                    {showUserForm && (
-                                        <UserManagementForm
-                                            key={`create-${adminRoleTab}`}
-                                            defaultRole={adminRoleTab}
-                                            branches={branches}
-                                            onCancel={() => setShowUserForm(false)}
-                                            onSuccess={refreshUserData}
-                                        />
-                                    )}
-
-                                    <UserManagementTable
-                                        users={filteredAdminUsers}
-                                        branches={branches}
-                                        currentUserId={currentUser.id}
-                                        onChanged={() =>
-                                            setRefreshData(previous => previous + 1)
-                                        }
-                                    />
-                                </section>
-                            )}
-
-                            {isSupervisor && !hasBranch && (
-                                <section className="supervisor-welcome">
-                                    <div className="supervisor-welcome-card">
-                                        <span className="dashboard-eyebrow">
-                                            ACCESO SUPERVISOR
-                                        </span>
-
-                                        <h2>Bienvenido, {currentUser.names}</h2>
-
-                                        <p>No tienes asignada ninguna sede.</p>
-
-                                        <p>
-                                            El administrador debe asignarte una sede antes
-                                            de habilitar los módulos de encuestadores,
-                                            eventos y carga ICA.
-                                        </p>
-                                    </div>
-                                </section>
-                            )}
-
-                            {isSupervisor && hasBranch && activeTab !== "eventos" && (
-                                <section className="supervisor-welcome">
-                                    <div className="supervisor-welcome-card">
-                                        <span className="dashboard-eyebrow">
-                                            ACCESO SUPERVISOR
-                                        </span>
-
-                                        <h2>Bienvenido, {currentUser.names}</h2>
-
-                                        <p>
-                                            Gestiona los encuestadores y consulta los módulos
-                                            disponibles para tu sede.
-                                        </p>
-                                    </div>
-                                </section>
-                            )}
-
-                            {isSupervisor && hasBranch && activeTab === "encuestadores" && (
-                                <section className="user-management-dashboard-section">
-                                    <section className="stats-grid">
-                                        <StatCard
-                                            title="TOTAL ENCUESTADORES"
-                                            value={surveyors.length}
-                                        />
-
-                                        <StatCard
-                                            title="ACTIVOS"
-                                            value={surveyors.filter(
-                                                user => isActiveStatus(user.status)
-                                            ).length}
-                                            variant="green"
-                                        />
-
-                                        <StatCard
-                                            title="INACTIVOS"
-                                            value={surveyors.filter(
-                                                user => String(user.status) === "0"
-                                            ).length}
-                                            variant="yellow"
-                                        />
-
-                                        <StatCard
-                                            title="SEDE"
-                                            value={currentUser.branchName || "Sede asignada"}
-                                            variant="cyan"
-                                        />
-                                    </section>
-
-                                    <div className="admin-actions">
-                                        <button
-                                            className="new-admin-button"
-                                            type="button"
-                                            onClick={() => setShowUserForm(shown => !shown)}
-                                        >
-                                            {showUserForm
-                                                ? "Cancelar creación"
-                                                : "+ Nuevo encuestador"}
-                                        </button>
-                                    </div>
-
-                                    {showUserForm && (
-                                        <UserManagementForm
-                                            key="create-surveyor"
-                                            supervisorScope
-                                            onCancel={() => setShowUserForm(false)}
-                                            onSuccess={refreshUserData}
-                                        />
-                                    )}
-
-                                    <UserManagementTable
-                                        users={surveyors}
-                                        supervisorScope
-                                        currentUserId={currentUser.id}
-                                        onChanged={() =>
-                                            setRefreshData(previous => previous + 1)
-                                        }
-                                    />
-                                </section>
-                            )}
-
-                            {isAdmin && activeTab === "private-sector" && (
-                                <PrivateSectorUpload />
-                            )}
-
-                            {(isAdmin || (isSupervisor && hasBranch)) &&
-                                activeTab === "ica" && <ImportarICA />}
-
-                            {(isAdmin || (isSupervisor && hasBranch)) &&
-                                activeTab === "eventos" && (
-                                    <section className="events-section">
-                                        <div className="events-header">
-                                            <div>
-                                                <span className="dashboard-eyebrow">
-                                                    GESTIÓN DE EVENTOS
-                                                </span>
-
-                                                <h2>Eventos</h2>
-
-                                                <p>
-                                                    Administra la agenda de eventos del observatorio.
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        {eventsLoading ? (
-                                            <p className="dashboard-loading">
-                                                Cargando eventos...
-                                            </p>
-                                        ) : (
-                                            <>
-                                                <EventForm
-                                                    onEventCreated={handleEventCreated}
-                                                    onEventUpdated={handleEventUpdated}
-                                                    editingEvent={editingEvent}
-                                                    onCancelEdit={() => setEditingEvent(null)}
-                                                />
-
-                                                <EventTable
-                                                    events={events}
-                                                    onDelete={handleEventDelete}
-                                                    onEdit={handleEventEdit}
-                                                />
-                                            </>
-                                        )}
-                                    </section>
-                                )}
-
-                            {isSurveyor && !hasBranch && (
-                                <section className="supervisor-welcome">
-                                    <div className="supervisor-welcome-card">
-                                        <span className="dashboard-eyebrow">
-                                            ACCESO ENCUESTADOR
-                                        </span>
-
-                                        <h2>Bienvenido, {currentUser.names}</h2>
-
-                                        <p>No tienes asignada ninguna sede.</p>
-
-                                        <p>
-                                            Contacta con el administrador para que tu
-                                            cuenta pueda acceder a las entrevistas.
-                                        </p>
-                                    </div>
-                                </section>
-                            )}
-
-                            {isSurveyor && hasBranch && activeTab === "entrevistas" && (
-                                <MyInterviews />
-                            )}
-
-                            {isSurveyor && hasBranch && activeTab === "nueva-entrevista" && (
-                                <New_interview />
-                            )}
-
-                            {activeTab === "perfil" && <ProfilePanel />}
-
-                            <div className="dashboard-logout">
-                                <button
-                                    type="button"
-                                    className="dashboard-logout-button"
-                                    onClick={handleLogout}
-                                >
-                                    Cerrar sesión
-                                </button>
-                            </div>
-                        </>
-                    )}
-                </div>
-            </main>
-
-            <Footer />
-        </>
+    loadAdminData();
+  }, [currentUser, isAdmin, navigate, refreshData]);
+  const supervisors = useMemo(() => {
+    return users.filter(
+      (user) => String(user.role).toUpperCase() === "SUPERVISOR",
     );
+  }, [users]);
+  const supervisorsWithBranches = useMemo(() => {
+    return supervisors.map((supervisor) => {
+      const assignedBranches = branches.filter(
+        (branch) => Number(branch.managedBy) === Number(supervisor.id),
+      );
+
+      return {
+        ...supervisor,
+        branches: assignedBranches,
+      };
+    });
+  }, [supervisors, branches]);
+  const totalSupervisors = supervisors.length;
+
+  const activeSupervisors = supervisors.filter((user) =>
+    isActiveStatus(user.status),
+  ).length;
+
+  const inactiveSupervisors = totalSupervisors - activeSupervisors;
+
+  const coveredBranches = supervisors.filter(
+    (supervisor) =>
+      supervisor.branchId !== null && supervisor.branchId !== undefined,
+  ).length;
+  const handleSupervisorCreated = () => {
+    setShowCreateForm(false);
+    setRefreshData((previous) => previous + 1);
+  };
+
+  const handleSurveyorCreated = () => {
+    setShowCreateSurveyorForm(false);
+    setRefreshData((previous) => previous + 1);
+  };
+
+  const handleAdminDataChange = () => {
+    setRefreshData((previous) => previous + 1);
+  };
+
+  /*
+   * =========================================
+   * CARGAR ENCUESTADORES
+   * =========================================
+   */
+  useEffect(() => {
+    if (!isSupervisor || !hasBranch) {
+      setSurveyors([]);
+      return;
+    }
+
+    async function loadSurveyors() {
+      try {
+        const data = await getSurveyors();
+        setSurveyors(data);
+      } catch (error) {
+        console.error("Error cargando encuestadores:", error);
+      }
+    }
+
+    loadSurveyors();
+  }, [isSupervisor, hasBranch, refreshData]);
+
+  /*
+   * =========================================
+   * CARGAR EVENTOS
+   * =========================================
+   *
+   * ADMIN:
+   *     sí
+   *
+   * SUPERVISOR:
+   *     solo si tiene sede
+   */
+  useEffect(() => {
+    const canLoadEvents = isAdmin || (isSupervisor && hasBranch);
+
+    if (!canLoadEvents) {
+      setEvents([]);
+      return;
+    }
+
+    async function loadEvents() {
+      try {
+        setEventsLoading(true);
+
+        const data = await getEvents();
+        setEvents(data);
+      } catch (error) {
+        console.error("Error cargando eventos:", error);
+      } finally {
+        setEventsLoading(false);
+      }
+    }
+
+    loadEvents();
+  }, [isAdmin, isSupervisor, hasBranch]);
+
+  /*
+   * =========================================
+   * CREAR EVENTO
+   * =========================================
+   */
+  const handleEventCreated = async (eventData) => {
+    try {
+      const newEvent = await createEvent(eventData);
+
+      setEvents((currentEvents) => [...currentEvents, newEvent]);
+    } catch (error) {
+      console.error("Error creando evento:", error);
+      alert(error.message);
+    }
+  };
+
+  /*
+   * =========================================
+   * ELIMINAR EVENTO
+   * =========================================
+   */
+  const handleEventDelete = async (id) => {
+    const confirmed = window.confirm("¿Estás seguro de eliminar este evento?");
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await deleteEvent(id);
+
+      setEvents((currentEvents) =>
+        currentEvents.filter((event) => event.id !== id),
+      );
+    } catch (error) {
+      console.error("Error eliminando evento:", error);
+      alert(error.message);
+    }
+  };
+
+  /*
+   * =========================================
+   * EDITAR EVENTO
+   * =========================================
+   */
+  const handleEventEdit = (event) => {
+    setEditingEvent(event);
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  /*
+   * =========================================
+   * ACTUALIZAR EVENTO
+   * =========================================
+   */
+  const handleEventUpdated = async (id, eventData) => {
+    try {
+      const updatedEvent = await updateEvent(id, eventData);
+
+      setEvents((currentEvents) =>
+        currentEvents.map((event) => (event.id === id ? updatedEvent : event)),
+      );
+
+      setEditingEvent(null);
+    } catch (error) {
+      console.error("Error al actualizar evento:", error);
+      alert(error.message);
+    }
+  };
+
+  /*
+   * =========================================
+   * CANCELAR EDICIÓN
+   * =========================================
+   */
+  const handleCancelEdit = () => {
+    setEditingEvent(null);
+  };
+
+  /*
+   * =========================================
+   * CERRAR SESIÓN
+   * =========================================
+   */
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+
+    navigate("/login", { replace: true });
+  };
+
+  /*
+   * =========================================
+   * CARGANDO SESIÓN
+   * =========================================
+   */
+  if (sessionLoading) {
+    return (
+      <>
+        <Header />
+
+        <main className="dashboard-page">
+          <div className="dashboard-container">
+            <p className="dashboard-loading">Verificando sesión...</p>
+          </div>
+        </main>
+
+        <Footer />
+      </>
+    );
+  }
+
+  /*
+   * =========================================
+   * ERROR
+   * =========================================
+   */
+  if (error && !currentUser) {
+    return (
+      <>
+        <Header />
+
+        <main className="dashboard-page">
+          <div className="dashboard-container">
+            <div className="dashboard-error">{error}</div>
+          </div>
+        </main>
+
+        <Footer />
+      </>
+    );
+  }
+
+  /*
+   * =========================================
+   * RENDER
+   * =========================================
+   */
+  return (
+    <>
+      <Header />
+
+      <main className="dashboard-page">
+        <div className="dashboard-container">
+          {/* =====================================
+              ADMIN CARGANDO
+          ===================================== */}
+          {loading && isAdmin && (
+            <p className="dashboard-loading">Cargando información...</p>
+          )}
+
+          {/* =====================================
+              ADMIN ERROR
+          ===================================== */}
+          {!loading && error && isAdmin && (
+            <div className="dashboard-error">{error}</div>
+          )}
+
+          {(!isAdmin || !loading) && !error && currentUser && (
+            <>
+              {/* =================================
+                  CABECERA
+              ================================= */}
+              <section className="dashboard-header">
+                <div>
+                  <span className="dashboard-eyebrow">
+                    {isAdmin
+                      ? "PANEL ADMINISTRADOR"
+                      : isSupervisor
+                        ? hasBranch
+                          ? `PANEL SUPERVISOR · ${currentUser.branchName}`
+                          : "PANEL SUPERVISOR"
+                        : hasBranch
+                          ? `ENCUESTADOR · ${currentUser.branchName}`
+                          : "ENCUESTADOR"}
+                  </span>
+
+                  <h1>
+                    {isAdmin
+                      ? "Panel del Admin"
+                      : isSupervisor
+                        ? hasBranch
+                          ? `Panel del Supervisor · ${currentUser.branchName}`
+                          : "Panel del Supervisor"
+                        : hasBranch
+                          ? `Panel del Encuestador · ${currentUser.branchName}`
+                          : "Panel del Encuestador"}
+                  </h1>
+
+                  <p>
+                    {isAdmin
+                      ? "Gestiona los supervisores y las sedes del sistema."
+                      : isSupervisor
+                        ? "Gestiona los encuestadores y consulta los módulos disponibles para tu rol."
+                        : "Carga y consulta las entrevistas asignadas a tu sede."}
+                  </p>
+                </div>
+
+                <div className="dashboard-header-actions">
+                  <button
+                    className="open-data-button"
+                    type="button"
+                    onClick={() => navigate("/datos-abiertos")}
+                  >
+                    Ver módulo Datos Abiertos ↗
+                  </button>
+
+                  <button
+                    className="open-data-button"
+                    type="button"
+                    onClick={() => setActiveTab("perfil")}
+                  >
+                    Perfil
+                  </button>
+                </div>
+              </section>
+
+              <div className="dashboard-tabs">
+                {isAdmin && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "supervisores" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("supervisores")}
+                  >
+                    <Users size={18} />
+                    <span>Supervisores de sede</span>
+                  </button>
+                )}
+
+                {(isAdmin || (isSupervisor && hasBranch)) && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "eventos" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("eventos")}
+                  >
+                    <CalendarDays size={18} />
+                    <span>Eventos</span>
+                  </button>
+                )}
+
+                {(isAdmin || (isSupervisor && hasBranch)) && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "ica" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("ica")}
+                  >
+                    <ChartNoAxesCombined size={18} />
+                    <span>Cargar datos ICA</span>
+                  </button>
+                )}
+
+                {isSurveyor && hasBranch && (
+                  <>
+                    <button
+                      className={`dashboard-tab ${
+                        activeTab === "entrevistas" ? "active" : ""
+                      }`}
+                      type="button"
+                      onClick={() => setActiveTab("entrevistas")}
+                    >
+                      <ClipboardList size={18} />
+                      <span>Mis entrevistas</span>
+                    </button>
+
+                    <button
+                      className={`dashboard-tab ${
+                        activeTab === "nueva-entrevista" ? "active" : ""
+                      }`}
+                      type="button"
+                      onClick={() => setActiveTab("nueva-entrevista")}
+                    >
+                      <Plus size={18} />
+                      <span>Nueva entrevista</span>
+                    </button>
+                  </>
+                )}
+
+                {isAdmin && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "private-sector" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("private-sector")}
+                  >
+                    <Building2 size={18} />
+                    <span>Cargar datos Sector Privado</span>
+                  </button>
+                )}
+              </div>
+
+              {isAdmin && activeTab === "private-sector" && (
+                <PrivateSectorUpload />
+              )}
+
+              {/* =========================
+    SUPERVISOR SIN SEDE
+========================= */}
+
+              {isSupervisor && !hasBranch && (
+                <section className="supervisor-welcome">
+                  <div className="supervisor-welcome-card">
+                    <span className="dashboard-eyebrow">ACCESO SUPERVISOR</span>
+
+                    <h2>Bienvenido, {currentUser?.names}</h2>
+
+                    <p>No tienes asignada ninguna sede.</p>
+
+                    <p>
+                      El administrador debe asignarte una sede antes de
+                      habilitar los módulos de encuestadores, eventos y carga
+                      ICA.
+                    </p>
+                  </div>
+                </section>
+              )}
+
+              {/* =========================
+                  SUPERVISOR
+              ========================= */}
+
+              {isSupervisor && hasBranch && activeTab !== "eventos" && (
+                <section className="supervisor-welcome">
+                  <div className="supervisor-welcome-card">
+                    <span className="dashboard-eyebrow">ACCESO SUPERVISOR</span>
+
+                    <h2>Bienvenido, {currentUser?.names}</h2>
+
+                    <p>
+                      Gestiona los encuestadores y consulta los módulos
+                      disponibles para tu sede.
+                    </p>
+                  </div>
+                </section>
+              )}
+
+              {/* =================================
+                  SURVEYOR SIN SEDE
+              ================================= */}
+              {isSurveyor && !hasBranch && (
+                <section className="supervisor-welcome">
+                  <div className="supervisor-welcome-card">
+                    <span className="dashboard-eyebrow">
+                      ACCESO ENCUESTADOR
+                    </span>
+
+                    <h2>Bienvenido, {currentUser.names}</h2>
+
+                    <p>No tienes asignada ninguna sede.</p>
+                  </div>
+                </section>
+              )}
+              {/* =================================
+                  ADMIN → SUPERVISORES
+              ================================= */}
+              {isAdmin && activeTab === "supervisores" && (
+                <>
+                  <section className="stats-grid">
+                    <StatCard
+                      title="TOTAL SUPERVISORES"
+                      value={totalSupervisors}
+                    />
+
+                    <StatCard
+                      title="ACTIVOS"
+                      value={activeSupervisors}
+                      variant="green"
+                    />
+
+                    <StatCard
+                      title="INACTIVOS"
+                      value={inactiveSupervisors}
+                      variant="yellow"
+                    />
+
+                    <StatCard
+                      title="SEDES CUBIERTAS"
+                      value={coveredBranches}
+                      variant="cyan"
+                    />
+                  </section>
+
+                  <div className="admin-actions">
+                    <button
+                      className="new-admin-button"
+                      type="button"
+                      onClick={() => setShowCreateForm(true)}
+                    >
+                      + Nuevo supervisor
+                    </button>
+                  </div>
+
+                  {showCreateForm && (
+                    <CreateSupervisorForm
+                      branches={branches}
+                      onCancel={() => setShowCreateForm(false)}
+                      onSuccess={handleSupervisorCreated}
+                    />
+                  )}
+
+                  <AdminTable
+                    supervisors={supervisors}
+                    branches={branches}
+                    onStatusChange={handleAdminDataChange}
+                  />
+                </>
+              )}
+
+              {(isAdmin || (isSupervisor && hasBranch)) &&
+                activeTab === "ica" && (
+                  <>
+                    <ImportarICA />
+
+                    {isSupervisor && hasBranch && <ClosingRequests />}
+                  </>
+                )}
+
+              {/* =================================
+                  SUPERVISOR → ENCUESTADORES
+              ================================= */}
+              {isSupervisor && hasBranch && activeTab === "encuestadores" && (
+                <>
+                  <section className="stats-grid">
+                    <StatCard
+                      title="TOTAL ENCUESTADORES"
+                      value={surveyors.length}
+                    />
+
+                    <StatCard
+                      title="ACTIVOS"
+                      value={
+                        surveyors.filter((surveyor) =>
+                          isActiveStatus(surveyor.status),
+                        ).length
+                      }
+                      variant="green"
+                    />
+
+                    <StatCard
+                      title="INACTIVOS"
+                      value={
+                        surveyors.filter(
+                          (surveyor) => !isActiveStatus(surveyor.status),
+                        ).length
+                      }
+                      variant="yellow"
+                    />
+
+                    <StatCard
+                      title="SEDE"
+                      value={currentUser.branchName || "Sin sede"}
+                      variant="cyan"
+                    />
+                  </section>
+
+                  <div className="admin-actions">
+                    <button
+                      className="new-admin-button"
+                      type="button"
+                      onClick={() => setShowCreateSurveyorForm(true)}
+                    >
+                      + Nuevo encuestador
+                    </button>
+                  </div>
+
+                  {showCreateSurveyorForm && (
+                    <CreateSurveyorForm
+                      onCancel={() => setShowCreateSurveyorForm(false)}
+                      onSuccess={handleSurveyorCreated}
+                    />
+                  )}
+
+                  <div className="admin-table-container">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>ENCUESTADOR</th>
+                          <th>EMAIL</th>
+                          <th>SEDE</th>
+                          <th>CREACIÓN</th>
+                          <th>ESTADO</th>
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {surveyors.length === 0 ? (
+                          <tr>
+                            <td colSpan="6" className="empty-table">
+                              No hay encuestadores registrados.
+                            </td>
+                          </tr>
+                        ) : (
+                          surveyors.map((surveyor) => (
+                            <tr key={surveyor.id}>
+                              <td>
+                                EN-
+                                {String(surveyor.id).padStart(3, "0")}
+                              </td>
+
+                              <td className="admin-name">
+                                {surveyor.names} {surveyor.surnames}
+                              </td>
+
+                              <td>{surveyor.email}</td>
+
+                              <td>
+                                {surveyor.branchName ||
+                                  currentUser.branchName ||
+                                  "Sin sede"}
+                              </td>
+
+                              <td>
+                                {surveyor.creationDate
+                                  ? new Date(
+                                      surveyor.creationDate,
+                                    ).toLocaleDateString("es-BO")
+                                  : "—"}
+                              </td>
+
+                              <td>
+                                <span
+                                  className={`status-badge ${
+                                    isActiveStatus(surveyor.status)
+                                      ? "status-active"
+                                      : "status-inactive"
+                                  }`}
+                                >
+                                  {isActiveStatus(surveyor.status)
+                                    ? "Activo"
+                                    : "Inactivo"}
+                                </span>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
+              {/* =================================
+                  EVENTOS
+              ================================= */}
+              {(isAdmin || (isSupervisor && hasBranch)) &&
+                activeTab === "eventos" && (
+                  <section className="events-section">
+                    <div className="events-header">
+                      <div>
+                        <span className="dashboard-eyebrow">
+                          GESTIÓN DE EVENTOS
+                        </span>
+
+                        <h2>Eventos</h2>
+
+                        <p>Administra la agenda de eventos del observatorio.</p>
+                      </div>
+                    </div>
+
+                    {eventsLoading ? (
+                      <p className="dashboard-loading">Cargando eventos...</p>
+                    ) : (
+                      <>
+                        <EventForm
+                          onEventCreated={handleEventCreated}
+                          onEventUpdated={handleEventUpdated}
+                          editingEvent={editingEvent}
+                          onCancelEdit={handleCancelEdit}
+                        />
+
+                        <EventTable
+                          events={events}
+                          onDelete={handleEventDelete}
+                          onEdit={handleEventEdit}
+                        />
+                      </>
+                    )}
+                  </section>
+                )}
+
+              {/* =================================
+    SURVEYOR
+================================= */}
+
+              {/* MIS ENTREVISTAS */}
+              {isSurveyor && hasBranch && activeTab === "entrevistas" && (
+                <>
+                  <ClosingStatus />
+                  <MyInterviews />
+                </>
+              )}
+
+              {/* NUEVA ENTREVISTA */}
+              {isSurveyor && hasBranch && activeTab === "nueva-entrevista" && (
+                <New_interview />
+              )}
+
+              {activeTab === "perfil" && <ProfilePanel />}
+
+              <div className="dashboard-logout">
+                <button
+                  type="button"
+                  className="dashboard-logout-button"
+                  onClick={handleLogout}
+                >
+                  Cerrar sesión
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+
+      <Footer />
+    </>
+  );
 }
 
 export default UserDashboard;

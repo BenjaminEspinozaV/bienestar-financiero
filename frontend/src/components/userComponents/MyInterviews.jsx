@@ -8,6 +8,8 @@ function MyInterviews() {
   const [busqueda, setBusqueda] = useState("");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  const [paginaActual, setPaginaActual] = useState(1);
+  const entrevistasPorPagina = 10;
 
   useEffect(() => {
     async function cargarEntrevistas() {
@@ -47,6 +49,18 @@ function MyInterviews() {
   const entrevistasFiltradas = entrevistas.filter(
     (entrevista) => busqueda === "" || entrevista.comuna === busqueda,
   );
+
+  const totalPaginas = Math.ceil(
+    entrevistasFiltradas.length / entrevistasPorPagina,
+  );
+
+  const indiceUltimaEntrevista = paginaActual * entrevistasPorPagina;
+  const indicePrimeraEntrevista = indiceUltimaEntrevista - entrevistasPorPagina;
+
+  const entrevistasPaginadas = entrevistasFiltradas.slice(
+    indicePrimeraEntrevista,
+    indiceUltimaEntrevista,
+  );
   if (cargando) {
     return <p className="mis-entrevistas-mensaje">Cargando entrevistas...</p>;
   }
@@ -76,7 +90,13 @@ function MyInterviews() {
         </article>
       </div>
       <div className="mis-entrevistas-busqueda">
-        <select value={busqueda} onChange={(e) => setBusqueda(e.target.value)}>
+        <select
+          value={busqueda}
+          onChange={(e) => {
+            setBusqueda(e.target.value);
+            setPaginaActual(1);
+          }}
+        >
           <option value="">Todas las comunas</option>
 
           {[
@@ -101,51 +121,77 @@ function MyInterviews() {
             : "No se encontraron entrevistas para esa comuna."}
         </div>
       ) : (
-        <div className="mis-entrevistas-lista">
-          {entrevistasFiltradas.map((entrevista) => (
-            <article className="entrevista-card" key={entrevista.id}>
-              <div className="entrevista-card-cabecera">
-                <div>
-                  <h3>{entrevista.comuna || "Comuna no disponible"}</h3>
-                  <span>Entrevista #{entrevista.id}</span>
+        <>
+          <div className="mis-entrevistas-lista">
+            {entrevistasPaginadas.map((entrevista) => (
+              <article className="entrevista-card" key={entrevista.id}>
+                <div className="entrevista-card-cabecera">
+                  <div>
+                    <h3>{entrevista.comuna || "Comuna no disponible"}</h3>
+                    <span>Entrevista #{entrevista.id}</span>
+                  </div>
+
+                  <strong className="entrevista-ica">
+                    {entrevista.icaScore == null
+                      ? "Sin ICA"
+                      : Number(entrevista.icaScore).toFixed(2)}
+                  </strong>
                 </div>
 
-                <strong className="entrevista-ica">
-                  {entrevista.icaScore == null
-                    ? "Sin ICA"
-                    : Number(entrevista.icaScore).toFixed(2)}
-                </strong>
-              </div>
+                <div className="entrevista-card-datos">
+                  <p>
+                    <strong>Fecha:</strong>{" "}
+                    {entrevista.surveyedAt
+                      ? new Date(entrevista.surveyedAt).toLocaleDateString(
+                          "es-BO",
+                        )
+                      : "No disponible"}
+                  </p>
 
-              <div className="entrevista-card-datos">
-                <p>
-                  <strong>Fecha:</strong>{" "}
-                  {entrevista.surveyedAt
-                    ? new Date(entrevista.surveyedAt).toLocaleDateString(
-                        "es-BO",
-                      )
-                    : "No disponible"}
-                </p>
+                  <p>
+                    <strong>Edad:</strong> {entrevista.age ?? "—"}
+                  </p>
 
-                <p>
-                  <strong>Edad:</strong> {entrevista.age ?? "—"}
-                </p>
+                  <p>
+                    <strong>Género:</strong> {entrevista.gender || "—"}
+                  </p>
 
-                <p>
-                  <strong>Género:</strong> {entrevista.gender || "—"}
-                </p>
+                  <p>
+                    <strong>Resultado:</strong> {entrevista.result || "—"}
+                  </p>
 
-                <p>
-                  <strong>Resultado:</strong> {entrevista.result || "—"}
-                </p>
+                  <p>
+                    <strong>Trimestre:</strong> {entrevista.quarter || "—"}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
 
-                <p>
-                  <strong>Trimestre:</strong> {entrevista.quarter || "—"}
-                </p>
-              </div>
-            </article>
-          ))}
-        </div>
+          {totalPaginas > 1 && (
+            <div className="paginacion-entrevistas">
+              <button
+                type="button"
+                disabled={paginaActual === 1}
+                onClick={() => setPaginaActual(paginaActual - 1)}
+              >
+                Anterior
+              </button>
+
+              <span>
+                Página {paginaActual} de {totalPaginas}
+              </span>
+
+              <button
+                type="button"
+                disabled={paginaActual === totalPaginas}
+                onClick={() => setPaginaActual(paginaActual + 1)}
+              >
+                Siguiente
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

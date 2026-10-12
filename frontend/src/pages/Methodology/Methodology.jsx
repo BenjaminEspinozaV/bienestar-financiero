@@ -77,10 +77,21 @@ function Methodology() {
                 </h3>
 
                 <p>
-                  Puntaje sintético de 0 a 100 puntos que integra
-                  Conocimiento, Uso, Educación y Previsión.
+                  Indicador sintético de 0 a 100 puntos que evalúa la cultura
+                  del ahorro y la protección mediante cinco dimensiones:
+                  Conocimiento (25%), Uso (20%), Educación (15%),
+                  Previsión (20%) y Predisposición (20%).
                   <br />
-                  Metodología abierta, replicable y ajustable por sede.
+                  <br />
+                  Su cálculo combina la información registrada mediante
+                  planillas Excel con los resultados de las entrevistas
+                  realizadas en las comunas, considerando ambas fuentes
+                  con el mismo peso cuando existen datos de las dos.
+                  <br />
+                  <br />
+                  La información se organiza por comuna y periodo para
+                  facilitar la comparación de resultados y el seguimiento
+                  de los indicadores.
                 </p>
               </div>
 
