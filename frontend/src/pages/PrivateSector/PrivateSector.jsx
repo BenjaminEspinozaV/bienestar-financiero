@@ -429,27 +429,32 @@ function PrivateSector() {
                             "PROPENSIÓN A INVERTIR",
 
                         value:
-                            formatNumber(
-                                summary
-                                    .investmentPercentage,
-                                1
-                            ),
+                            summary.binaryInvestmentCompanyCount > 0
+                                ? formatNumber(
+                                    summary.binaryInvestmentPercentage,
+                                    1
+                                )
+                                : "Sin datos",
 
                         unit:
-                            "%",
+                            summary.binaryInvestmentCompanyCount > 0 ? "%" : "",
 
                         color:
                             "green",
 
                         detail:
-                            `${summary.positiveCount} de ${summary.companyCount} empresas`,
+                            summary.binaryInvestmentCompanyCount > 0
+                                ? `${summary.binaryPositiveCount} de ${summary.binaryInvestmentCompanyCount} respuestas binarias`
+                                : "Sin respuestas binarias",
 
-                        variation: getKpiVariation(
-                            summary.investmentPercentage,
-                            previous?.investmentPercentage,
-                            previousSemester,
-                            "pp"
-                        )
+                        variation: summary.binaryInvestmentCompanyCount > 0
+                            ? getKpiVariation(
+                                summary.binaryInvestmentPercentage,
+                                previous?.binaryInvestmentPercentage,
+                                previousSemester,
+                                "pp"
+                            )
+                            : null
                     },
 
 
@@ -1400,38 +1405,27 @@ function PrivateSector() {
 
 
                                         <p>
-
-                                            {
-                                                data
-                                                    .summary
-                                                    .positiveCount
-                                            }
-
-                                            {" "}de{" "}
-
-                                            {
-                                                data
-                                                    .summary
-                                                    .companyCount
-                                            }
-
-                                            {" "}empresas respondieron afirmativamente.
-
+                                            {data.summary.binaryInvestmentCompanyCount > 0
+                                                ? `${data.summary.binaryPositiveCount} de ${data.summary.binaryInvestmentCompanyCount} empresas respondieron afirmativamente.`
+                                                : "No hay respuestas binarias de Excel para este periodo."}
                                         </p>
 
                                     </div>
 
 
 
-                                    <ResponsiveContainer
-                                        width="100%"
-                                        height={320}
-                                    >
+                                    {
+                                        data.summary.binaryInvestmentCompanyCount > 0
+                                        ?
+                                        <ResponsiveContainer
+                                            width="100%"
+                                            height={320}
+                                        >
 
                                         <BarChart
                                             data={
                                                 data
-                                                    .investment
+                                                    .binaryInvestment
                                             }
                                             layout="vertical"
                                             margin={{
@@ -1454,7 +1448,7 @@ function PrivateSector() {
                                                     0,
                                                     data
                                                         .summary
-                                                        .companyCount
+                                                        .binaryInvestmentCompanyCount
                                                     ||
                                                     1
                                                 ]}
@@ -1495,7 +1489,58 @@ function PrivateSector() {
 
                                         </BarChart>
 
-                                    </ResponsiveContainer>
+                                        </ResponsiveContainer>
+                                        :
+                                        <EmptyChart message="No existen respuestas binarias de Excel para este periodo." />
+                                    }
+
+                                    {
+                                        data.summary.manualInvestmentCompanyCount > 0
+                                        &&
+                                        <>
+                                            <div className="private-sector-chart-heading">
+                                                <div>
+                                                    <span>CARGA MANUAL</span>
+                                                    <h2>Respuestas de propensión a invertir</h2>
+                                                </div>
+                                                <p>
+                                                    {data.summary.manualInvestmentCompanyCount} empresas respondieron en las categorías manuales.
+                                                </p>
+                                            </div>
+
+                                            <ResponsiveContainer width="100%" height={260}>
+                                                <BarChart
+                                                    data={data.manualInvestment}
+                                                    layout="vertical"
+                                                    margin={{ top: 15, right: 30, left: 25, bottom: 5 }}
+                                                >
+                                                    <CartesianGrid stroke="rgba(148,163,184,0.10)" horizontal={false} />
+                                                    <XAxis
+                                                        type="number"
+                                                        domain={[0, data.summary.manualInvestmentCompanyCount || 1]}
+                                                        stroke="#70819f"
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                    />
+                                                    <YAxis
+                                                        dataKey="name"
+                                                        type="category"
+                                                        width={100}
+                                                        stroke="#9fb3d5"
+                                                        tickLine={false}
+                                                        axisLine={false}
+                                                    />
+                                                    <Tooltip content={<CustomTooltip />} />
+                                                    <Bar
+                                                        dataKey="count"
+                                                        fill="#22d3ee"
+                                                        radius={[0, 8, 8, 0]}
+                                                        maxBarSize={44}
+                                                    />
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </>
+                                    }
 
 
 
@@ -1511,14 +1556,9 @@ function PrivateSector() {
 
                                             <strong>
 
-                                                {
-                                                    formatNumber(
-                                                        data
-                                                            .summary
-                                                            .investmentPercentage,
-                                                        1
-                                                    )
-                                                }%
+                                                {data.summary.binaryInvestmentCompanyCount > 0
+                                                    ? `${formatNumber(data.summary.binaryInvestmentPercentage, 1)}%`
+                                                    : "Sin datos"}
 
                                             </strong>
 
@@ -1527,10 +1567,10 @@ function PrivateSector() {
 
                                         <p>
 
-                                            La propensión se calcula
-                                            automáticamente utilizando
-                                            positiveCount y companyCount
-                                            almacenados en la base de datos.
+                                            La propensión binaria se calcula
+                                            con respuestas de Excel. Las
+                                            categorías manuales se presentan
+                                            por separado.
 
                                         </p>
 
@@ -1951,31 +1991,11 @@ function PrivateSector() {
 
                             <p>
 
-                                {
-                                    data
-                                        .summary
-                                        .positiveCount
-                                }
-
-                                {" "}de{" "}
-
-                                {
-                                    data
-                                        .summary
-                                        .companyCount
-                                }
-
-                                {" "}empresas presentan intención de invertir,
-                                equivalente al{" "}
-
-                                {
-                                    formatNumber(
-                                        data
-                                            .summary
-                                            .investmentPercentage,
-                                        1
-                                    )
-                                }%.
+                                {data.summary.binaryInvestmentCompanyCount > 0
+                                    ? <>
+                                        {data.summary.binaryPositiveCount} de {data.summary.binaryInvestmentCompanyCount} empresas presentan intención de invertir, equivalente al {formatNumber(data.summary.binaryInvestmentPercentage, 1)}%.
+                                    </>
+                                    : "No hay respuestas binarias de Excel para este periodo."}
 
                             </p>
 

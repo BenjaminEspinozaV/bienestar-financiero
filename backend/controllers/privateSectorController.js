@@ -249,6 +249,57 @@ function getIceComparison(
     };
 }
 
+function getInvestmentCounts(rows, companyCount, positiveCount) {
+    const manualCounts = {
+        Favorable: 0,
+        Neutral: 0,
+        Desfavorable: 0
+    };
+    const categories = new Map([
+        ["favorable", "Favorable"],
+        ["neutral", "Neutral"],
+        ["desfavorable", "Desfavorable"]
+    ]);
+
+    rows.forEach((row) => {
+        if (Number(row.questionNumber) !== 0) {
+            return;
+        }
+
+        const category = String(row.name || "")
+            .trim()
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+        const label = categories.get(category);
+
+        if (label) {
+            manualCounts[label] += toNumber(row.count);
+        }
+    });
+
+    const manualCompanyCount = Object.values(manualCounts)
+        .reduce((total, count) => total + count, 0);
+    const investmentCompanyCount = Math.max(
+        0,
+        toNumber(companyCount) - manualCompanyCount
+    );
+    const binaryPositiveCount = Math.max(
+        0,
+        toNumber(positiveCount) - manualCounts.Favorable
+    );
+
+    return {
+        manualCounts,
+        manualCompanyCount,
+        investmentCompanyCount,
+        positiveCount: binaryPositiveCount,
+        negativeCount: Math.max(
+            0,
+            investmentCompanyCount - binaryPositiveCount
+        )
+    };
+}
 
 
 async function getDashboard(
@@ -391,19 +442,20 @@ async function getDashboard(
             );
 
 
-        const positiveCount =
-            toNumber(
-                selected.positiveCount
-            );
-
-
-        const negativeCount =
-            Math.max(
-                companyCount
-                -
-                positiveCount,
-                0
-            );
+        const investmentCounts = getInvestmentCounts(
+            macroRows,
+            companyCount,
+            selected.positiveCount
+        );
+        const {
+            manualCounts,
+            manualCompanyCount,
+            investmentCompanyCount,
+            positiveCount: binaryPositiveCount,
+            negativeCount: binaryNegativeCount
+        } = investmentCounts;
+        const positiveCount = toNumber(selected.positiveCount);
+        const negativeCount = Math.max(companyCount - positiveCount, 0);
 
 
         /*
@@ -414,6 +466,11 @@ async function getDashboard(
             getPercentage(
                 positiveCount,
                 companyCount
+            );
+        const binaryInvestmentPercentage =
+            getPercentage(
+                binaryPositiveCount,
+                investmentCompanyCount
             );
 
 
@@ -459,6 +516,11 @@ async function getDashboard(
                 );
             const previousMacro =
                 groupMacroExpectations(previousMacroRows);
+            const previousInvestmentCounts = getInvestmentCounts(
+                previousMacroRows,
+                previousSelected.companyCount,
+                previousSelected.positiveCount
+            );
             const previousCompanyCount =
                 toNumber(previousSelected.companyCount);
 
@@ -474,6 +536,13 @@ async function getDashboard(
                         previousCompanyCount
                     )
                     : null,
+                binaryInvestmentPercentage:
+                    previousInvestmentCounts.investmentCompanyCount > 0
+                        ? getPercentage(
+                            previousInvestmentCounts.positiveCount,
+                            previousInvestmentCounts.investmentCompanyCount
+                        )
+                        : null,
                 macroSummary: {
                     pib: getMainResponse(previousMacro.pib),
                     inflation: getMainResponse(previousMacro.inflation),
@@ -589,6 +658,16 @@ async function getDashboard(
 
                 negativeCount,
 
+                binaryPositiveCount,
+
+                binaryNegativeCount,
+
+                binaryInvestmentCompanyCount: investmentCompanyCount,
+
+                binaryInvestmentPercentage,
+
+                manualInvestmentCompanyCount: manualCompanyCount,
+
                 investmentPercentage,
 
                 uploadBy:
@@ -636,6 +715,30 @@ async function getDashboard(
                 }
 
             ],
+
+            binaryInvestment: [
+                {
+                    name: "Sí",
+                    count: binaryPositiveCount,
+                    percentage: binaryInvestmentPercentage
+                },
+                {
+                    name: "No",
+                    count: binaryNegativeCount,
+                    percentage: getPercentage(
+                        binaryNegativeCount,
+                        investmentCompanyCount
+                    )
+                }
+            ],
+
+            manualInvestment: Object.entries(manualCounts).map(
+                ([name, count]) => ({
+                    name,
+                    count,
+                    percentage: getPercentage(count, manualCompanyCount)
+                })
+            ),
 
 
             barriers,
@@ -775,7 +878,7 @@ async function createManual(
                 totalCompanies * percentages.favorable / 100
             ),
             uploadBy: req.user.id,
-            mode: data.mode,
+            mode: "append",
             macro: [
                 { name: "Favorable", count: favorableCount, questionNumber: 0 },
                 { name: "Neutral", count: neutralCount, questionNumber: 0 },
@@ -872,7 +975,7 @@ async function uploadExcel(req,res){
             ICE: 60,
             positiveCount: excelData.positiveCount,
             uploadBy: req.user.id,
-            mode: req.body.mode,
+            mode: "append",
             file: {
                 URL: req.file.path,
                 name: req.file.originalname,
@@ -961,7 +1064,7 @@ async function uploadCSV(req,res){
             ICE: 60,
             positiveCount: 0,
             uploadBy: req.user.id,
-            mode: req.body.mode,
+            mode: "append",
             file: {
                 URL: req.file.path,
                 name: req.file.originalname,

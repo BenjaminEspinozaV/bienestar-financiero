@@ -41,7 +41,6 @@ function getAuthHeaders() {
 
 function PrivateSectorUpload() {
     const [activeTab, setActiveTab] = useState("excel");
-    const [mode, setMode] = useState("replace");
     const [file, setFile] = useState(null);
     const [dragging, setDragging] = useState(false);
     const [processing, setProcessing] = useState(false);
@@ -173,8 +172,7 @@ function PrivateSectorUpload() {
                     barriers: [form.barrier1, form.barrier2, form.barrier3].map((name) => ({
                         name: name.trim(),
                         count: 1
-                    })),
-                    mode
+                    }))
                 })
             });
             const result = await response.json();
@@ -210,7 +208,6 @@ function PrivateSectorUpload() {
             const payload = new FormData();
             payload.append("file", file);
             payload.append("semester", semester);
-            payload.append("mode", mode);
             setUploadStatus("Procesando datos");
             const endpoint = file.name.toLowerCase().endsWith(".csv") ? "upload-csv" : "upload-excel";
             const response = await fetch(`${PRIVATE_SECTOR_API_URL}/${endpoint}`, {
@@ -286,29 +283,6 @@ function PrivateSectorUpload() {
                                 <option value="S2 2026" />
                             </datalist>
                         </div>
-                        <fieldset className="ps-mode-field">
-                            <legend>MODO DE ACTUALIZACIÓN</legend>
-                            <label>
-                                <input
-                                    type="radio"
-                                    name="update-mode"
-                                    value="replace"
-                                    checked={mode === "replace"}
-                                    onChange={() => setMode("replace")}
-                                />
-                                Reemplazar datos del semestre
-                            </label>
-                            <label>
-                                <input
-                                    type="radio"
-                                    name="update-mode"
-                                    value="append"
-                                    checked={mode === "append"}
-                                    onChange={() => setMode("append")}
-                                />
-                                Agregar/complementar datos
-                            </label>
-                        </fieldset>
                     </div>
 
                     <label
