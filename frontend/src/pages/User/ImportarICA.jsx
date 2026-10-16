@@ -715,16 +715,17 @@ function ImportarICA() {
                         required
                         value={comuna.icaUsage ?? ""}
                         onChange={(e) =>
-                          cambiarComuna(index, "usage", e.target.value)
+                          cambiarComuna(index, "icaUsage", e.target.value)
                         }
                         onBlur={(e) => {
                           const valor = e.target.value;
+
                           if (
                             valor !== "" &&
                             (Number(valor) < 0 || Number(valor) > 100)
                           ) {
                             e.target.setCustomValidity(
-                              "Ingresa un valor entre 0 y 100",
+                              "Ingresa un valor entre 0 y 100"
                             );
                           } else {
                             e.target.setCustomValidity("");
@@ -991,13 +992,13 @@ function ImportarICA() {
                       <span className="historial-date">
                         {item.uploadedDate
                           ? new Date(item.uploadedDate).toLocaleDateString(
-                              "es-ES",
-                              {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              },
-                            )
+                            "es-ES",
+                            {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            },
+                          )
                           : "Fecha no disponible"}
                       </span>
                     </div>
@@ -1046,8 +1047,8 @@ function ImportarICA() {
                           <dd>
                             {item.uploadedDate
                               ? new Date(item.uploadedDate).toLocaleString(
-                                  "es-BO",
-                                )
+                                "es-BO",
+                              )
                               : "No registrada"}
                           </dd>
                         </div>

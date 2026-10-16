@@ -38,19 +38,20 @@ function limpiarTexto(valor) {
   return String(valor).trim();
 }
 
-function obtenerNumero(valor) {
-  if (valor === null || valor === undefined) {
-    return 0;
-  }
 
-  if (typeof valor === "string" && valor.trim() === "") {
-    return 0;
+function obtenerNumero(valor, nombreComuna, nombreIndicador) {
+  if (valor === null || valor === undefined || String(valor).trim() === "") {
+    throw new Error(
+      `${nombreIndicador} de la comuna ${nombreComuna} está vacío.`
+    );
   }
 
   const numero = Number(valor);
 
-  if (!Number.isFinite(numero)) {
-    throw new Error("Hay un valor numérico inválido en el Excel");
+  if (!Number.isFinite(numero) || numero < 0 || numero > 100) {
+    throw new Error(
+      `${nombreIndicador} de la comuna ${nombreComuna} debe ser un número entre 0 y 100. Valor recibido: ${valor}`
+    );
   }
 
   return numero;
@@ -58,255 +59,152 @@ function obtenerNumero(valor) {
 
 async function importarICA(req, res) {
   if (!req.file) {
-    return res.status(400).json({
-      message: "Solo se permiten archivos Excel",
-    });
+    return res.status(400).json({ message: "Solo se permiten archivos Excel" });
   }
 
+  let connection;
   try {
-    const fechaMedicion = new Date();
-    const quarter = obtenerQuarter(fechaMedicion);
-
+    const quarter = obtenerQuarter(new Date());
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(req.file.path);
-
     const sheet = workbook.getWorksheet(1);
 
     if (!sheet) {
-      return res.status(400).json({
-        message: "El archivo Excel no contiene una hoja válida",
-      });
+      return res.status(400).json({ message: "El archivo Excel no contiene una hoja válida" });
     }
 
-    // Obtener todas las comunas, incluidas las inactivas
+    // FASE 1: validar y preparar todas las filas antes de escribir en la BD.
     const comunasBD = await communeModel.getCommunesByBranch(1);
-    const comunasExcel = [];
+    const filasICA = [];
+    const nombresProcesados = new Set();
 
     for (let fila = 6; fila <= sheet.rowCount; fila++) {
       const row = sheet.getRow(fila);
+      const nombre = limpiarTexto(row.getCell(1).value);
+      if (!nombre) continue;
 
-      const nombreComuna = limpiarTexto(row.getCell(1).value);
+      const nombreNormalizado = nombre.toLocaleLowerCase();
+      if (nombresProcesados.has(nombreNormalizado)) continue;
 
-      if (nombreComuna === "") {
-        continue;
-      }
-
-      // No guardar filas con dimensiones incompletas
-      let filaCompleta = true;
-
+      // Se conserva el comportamiento actual: omitir filas incompletas.
+      let completa = true;
       for (let columna = 2; columna <= 6; columna++) {
-        if (limpiarTexto(row.getCell(columna).value) === "") {
-          filaCompleta = false;
-        }
+        if (limpiarTexto(row.getCell(columna).value) === "") completa = false;
       }
+      if (!completa) continue;
 
-      if (!filaCompleta) {
-        console.log("Fila ICA incompleta, se omite:", nombreComuna);
-        continue;
-      }
+      const datos = {
+        nombre,
+        nombreNormalizado,
+        conocimiento: obtenerNumero(row.getCell(2).value, nombre, "Conocimiento técnico"),
+        educacion: obtenerNumero(row.getCell(3).value, nombre, "Educación aseguradora"),
+        prevision: obtenerNumero(row.getCell(4).value, nombre, "Actitud de previsión"),
+        uso: obtenerNumero(row.getCell(5).value, nombre, "Comportamiento seguro de vida"),
+        predisposicion: obtenerNumero(row.getCell(6).value, nombre, "Predisposición"),
+      };
+      nombresProcesados.add(nombreNormalizado);
+      filasICA.push(datos);
+    }
 
-      // Evitar procesar dos veces la misma comuna en el Excel
-      const nombreNormalizado = nombreComuna.toLowerCase();
+    if (filasICA.length === 0) {
+      return res.status(400).json({
+        message: "No se encontraron filas ICA completas. Verifica las columnas A-F.",
+      });
+    }
 
-      if (
-        comunasExcel.some(
-          (nombre) => nombre.toLowerCase() === nombreNormalizado,
-        )
-      ) {
-        console.log("Comuna repetida en Excel, se omite:", nombreComuna);
-        continue;
-      }
+    // Validar también la tabla de género antes de comenzar a guardar.
+    const filasGenero = [];
+    for (let fila = 6; fila <= sheet.rowCount; fila++) {
+      const row = sheet.getRow(fila);
+      const nombre = limpiarTexto(row.getCell(8).value);
+      if (!nombre) continue;
+      const nombreNormalizado = nombre.toLocaleLowerCase();
+      if (!nombresProcesados.has(nombreNormalizado)) continue;
+      if (limpiarTexto(row.getCell(9).value) === "" || limpiarTexto(row.getCell(10).value) === "") continue;
+      filasGenero.push({
+        nombre,
+        nombreNormalizado,
+        hombres: obtenerNumero(row.getCell(9).value, nombre, "ICA hombres"),
+        mujeres: obtenerNumero(row.getCell(10).value, nombre, "ICA mujeres"),
+      });
+    }
 
-      comunasExcel.push(nombreComuna);
+    connection = await db.getConnection();
+    await connection.beginTransaction();
 
-      const conocimiento = obtenerNumero(row.getCell(2).value);
-      const educacion = obtenerNumero(row.getCell(3).value);
-      const prevision = obtenerNumero(row.getCell(4).value);
-      const uso = obtenerNumero(row.getCell(5).value);
-      const predisposicion = obtenerNumero(row.getCell(6).value);
-
+    // FASE 2: guardar todo dentro de una sola transacción.
+    for (const datos of filasICA) {
       let comuna = comunasBD.find(
-        (c) => limpiarTexto(c.name).toLowerCase() === nombreNormalizado,
+        c => limpiarTexto(c.name).toLocaleLowerCase() === datos.nombreNormalizado
       );
 
-      // Crear solo si realmente no existe
       if (!comuna) {
-        const communeId = await communeModel.createCommune(
-          nombreComuna,
-          "ACTIVO",
-          1,
-        );
-
-        comuna = {
-          id: communeId,
-          name: nombreComuna,
-          status: "ACTIVO",
-          Branch_id: 1,
-        };
-
+        const id = await communeModel.createCommune(datos.nombre, "ACTIVO", 1, connection);
+        comuna = { id, name: datos.nombre, status: "ACTIVO", Branch_id: 1 };
         comunasBD.push(comuna);
       } else if (comuna.status !== "ACTIVO") {
-        // Reactivar la comuna existente, sin crear otro ID
-        await communeModel.updateCommune(
-          comuna.id,
-          comuna.name,
-          "ACTIVO",
-          comuna.Branch_id,
-        );
-
+        await communeModel.updateCommune(comuna.id, comuna.name, "ACTIVO", comuna.Branch_id, connection);
         comuna.status = "ACTIVO";
       }
 
-      // Actualizar ICA si ya existe para el periodo
-      const registroExistente =
-        await icaDataModel.getICADataByCommuneAndQuarter(comuna.id, quarter);
-
-      if (registroExistente) {
+      const existente = await icaDataModel.getICADataByCommuneAndQuarter(comuna.id, quarter, connection);
+      if (existente) {
         await icaDataModel.updateICAData(
-          registroExistente.id,
-          conocimiento,
-          uso,
-          educacion,
-          prevision,
-          predisposicion,
+          existente.id, datos.conocimiento, datos.uso, datos.educacion,
+          datos.prevision, datos.predisposicion, connection
         );
       } else {
         await icaDataModel.createICAData(
-          quarter,
-          conocimiento,
-          uso,
-          educacion,
-          prevision,
-          predisposicion,
-          comuna.id,
-          req.user.id,
+          quarter, datos.conocimiento, datos.uso, datos.educacion,
+          datos.prevision, datos.predisposicion, comuna.id, req.user.id, connection
         );
       }
-
-      console.log("ICA guardado:", comuna.name);
     }
 
-    // No desactivar comunas si el Excel no contiene filas ICA válidas
-    if (comunasExcel.length === 0) {
-      return res.status(400).json({
-        message:
-          "No se encontraron filas ICA completas. Verifica las columnas A-F.",
-      });
-    }
-
-    // =========================================
-    // 2. ACTUALIZAR ESTADOS DE LAS COMUNAS
-    // =========================================
-
+    const nombresEnExcel = new Set(filasICA.map(f => f.nombreNormalizado));
     for (const comuna of comunasBD) {
-      const apareceEnExcel = comunasExcel.some(
-        (nombre) =>
-          limpiarTexto(nombre).toLowerCase() ===
-          limpiarTexto(comuna.name).toLowerCase(),
-      );
-
-      if (apareceEnExcel) {
-        await communeModel.updateCommuneStatus(comuna.id, "ACTIVO");
-        comuna.status = "ACTIVO";
-      } else {
-        await communeModel.updateCommuneStatus(comuna.id, "INACTIVO");
-        comuna.status = "INACTIVO";
-      }
+      const estado = nombresEnExcel.has(limpiarTexto(comuna.name).toLocaleLowerCase())
+        ? "ACTIVO" : "INACTIVO";
+      await communeModel.updateCommuneStatus(comuna.id, estado, connection);
+      comuna.status = estado;
     }
 
-    // =========================================
-    // 3. LEER LA TABLA DERECHA: ICA POR GÉNERO
-    // Columnas H-J
-    // =========================================
-
-    for (let fila = 6; fila <= sheet.rowCount; fila++) {
-      const row = sheet.getRow(fila);
-
-      // H: nombre, I: hombres, J: mujeres
-      const nombreComuna = limpiarTexto(row.getCell(8).value);
-
-      if (nombreComuna === "") {
-        continue;
-      }
-
-      // Ignorar comunas que no tienen una fila ICA válida
-      const estaEnTablaICA = comunasExcel.some(
-        (nombre) =>
-          limpiarTexto(nombre).toLowerCase() === nombreComuna.toLowerCase(),
-      );
-
-      if (!estaEnTablaICA) {
-        console.log(
-          "Comuna de género sin fila ICA válida, se omite:",
-          nombreComuna,
-        );
-        continue;
-      }
-
-      // No convertir celdas vacías en ceros
-      if (
-        limpiarTexto(row.getCell(9).value) === "" ||
-        limpiarTexto(row.getCell(10).value) === ""
-      ) {
-        console.log("Fila de género incompleta:", nombreComuna);
-        continue;
-      }
-
-      const hombres = obtenerNumero(row.getCell(9).value);
-      const mujeres = obtenerNumero(row.getCell(10).value);
-
+    for (const datos of filasGenero) {
       const comuna = comunasBD.find(
-        (c) =>
-          limpiarTexto(c.name).toLowerCase() === nombreComuna.toLowerCase(),
+        c => limpiarTexto(c.name).toLocaleLowerCase() === datos.nombreNormalizado
       );
-
-      if (!comuna) {
-        console.log("Comuna de género no encontrada:", nombreComuna);
-        continue;
-      }
-
-      const generoExistente =
-        await icaGenderModel.getICAGenderByCommuneAndQuarter(
-          comuna.id,
-          quarter,
-        );
-
-      if (generoExistente) {
-        await icaGenderModel.updateICAGender(
-          generoExistente.id,
-          hombres,
-          mujeres,
-        );
+      if (!comuna) continue;
+      const existente = await icaGenderModel.getICAGenderByCommuneAndQuarter(comuna.id, quarter, connection);
+      if (existente) {
+        await icaGenderModel.updateICAGender(existente.id, datos.hombres, datos.mujeres, connection);
       } else {
         await icaGenderModel.createICAGender(
-          quarter,
-          hombres,
-          mujeres,
-          req.user.id,
-          comuna.id,
+          quarter, datos.hombres, datos.mujeres, req.user.id, comuna.id, connection
         );
       }
-
-      console.log("Género guardado:", comuna.name);
     }
 
-    await fileModel.createFile(
-      req.file.path,
-      req.file.originalname,
-      "ICA",
-      req.user.id,
-    );
+    await connection.commit();
+    connection.release();
+    connection = null;
 
+    // El registro del archivo se hace después de confirmar los datos.
+    await fileModel.createFile(req.file.path, req.file.originalname, "ICA", req.user.id);
     return res.json({
       message: "Datos guardados correctamente",
-      quarter: quarter,
-      comunasProcesadas: comunasExcel.length,
+      quarter,
+      comunasProcesadas: filasICA.length,
     });
   } catch (error) {
+    if (connection) {
+      try { await connection.rollback(); } catch (rollbackError) {
+        console.error("Error al revertir importación ICA:", rollbackError);
+      }
+      connection.release();
+    }
     console.error("ERROR AL IMPORTAR ICA:", error);
-
-    return res.status(500).json({
-      message: "Error al importar archivo",
+    return res.status(400).json({
+      message: "No se pudo importar el archivo ICA. No se guardaron cambios de la transacción.",
       error: error.message,
     });
   }
@@ -374,135 +272,90 @@ async function obtenerPerfilComunas(req, res) {
 }
 
 async function guardarDatosManuales(req, res) {
+  let connection;
   try {
     const { comunas } = req.body;
-
-    if (!comunas || comunas.length === 0) {
-      return res.status(400).json({
-        message: "No hay datos para guardar",
-      });
+    if (!Array.isArray(comunas) || comunas.length === 0) {
+      return res.status(400).json({ message: "No hay datos para guardar" });
     }
-    const fechaMedicion = new Date();
-    const quarter = obtenerQuarter(fechaMedicion);
 
+    // Validar TODAS las comunas antes de crear o modificar registros.
+    const comunasValidadas = [];
     for (const comuna of comunas) {
-      let communeId = comuna.id;
-
-      if (!communeId) {
-        if (!comuna.name || comuna.name.trim() === "") {
-          continue;
-        }
-
-        communeId = await communeModel.createCommune(comuna.name, "ACTIVO", 1);
+      const nombre = limpiarTexto(comuna.name) || "sin nombre";
+      if (!comuna.id && nombre === "sin nombre") {
+        return res.status(400).json({ message: "La comuna nueva debe tener nombre." });
       }
 
-      const conocimiento = Number(comuna.knowledge);
-      const uso = Number(comuna.icaUsage ?? comuna.usage);
-      const educacion = Number(comuna.education);
-      const prevision = Number(comuna.foresight);
-      const predisposition = Number(comuna.predisposition);
-
-      if (
-        !Number.isFinite(conocimiento) ||
-        !Number.isFinite(uso) ||
-        !Number.isFinite(educacion) ||
-        !Number.isFinite(prevision) ||
-        !Number.isFinite(predisposition)
-      ) {
-        throw new Error(
-          "Hay un valor ICA vacío o inválido en la comuna: " + comuna.name,
-        );
-      }
-      const valores = [
-        { nombre: "Conocimiento", valor: comuna.knowledge },
-        { nombre: "Uso", valor: comuna.icaUsage ?? comuna.usage },
-        { nombre: "Educación", valor: comuna.education },
-        { nombre: "Previsión", valor: comuna.foresight },
-        { nombre: "Predisposición", valor: comuna.predisposition },
-        { nombre: "ICA hombres", valor: comuna.icaMen },
-        { nombre: "ICA mujeres", valor: comuna.icaWomen },
+      const campos = [
+        { key: "knowledge", label: "Conocimiento" },
+        { key: "icaUsage", alternate: "usage", label: "Uso" },
+        { key: "education", label: "Educación" },
+        { key: "foresight", label: "Previsión" },
+        { key: "predisposition", label: "Predisposición" },
+        { key: "icaMen", label: "ICA hombres" },
+        { key: "icaWomen", label: "ICA mujeres" },
       ];
-
-      for (const campo of valores) {
-        if (
-          campo.valor === "" ||
-          campo.valor === null ||
-          campo.valor === undefined ||
-          !Number.isFinite(Number(campo.valor)) ||
-          Number(campo.valor) < 0 ||
-          Number(campo.valor) > 100
-        ) {
+      const valores = {};
+      for (const campo of campos) {
+        const raw = comuna[campo.key] ?? (campo.alternate ? comuna[campo.alternate] : undefined);
+        if (raw === "" || raw === null || raw === undefined || !Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 100) {
           return res.status(400).json({
-            message:
-              campo.nombre +
-              " de la comuna " +
-              (comuna.name || "sin nombre") +
-              " debe ser un número entre 0 y 100.",
+            message: `${campo.label} de la comuna ${nombre} debe ser un número entre 0 y 100.`,
           });
         }
+        valores[campo.key] = Number(raw);
       }
-      const registroExistente =
-        await icaDataModel.getICADataByCommuneAndQuarter(communeId, quarter);
+      comunasValidadas.push({ ...comuna, nombre, valores });
+    }
 
-      if (registroExistente) {
+    const quarter = obtenerQuarter(new Date());
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    for (const comuna of comunasValidadas) {
+      let communeId = comuna.id;
+      if (!communeId) {
+        communeId = await communeModel.createCommune(comuna.nombre, "ACTIVO", 1, connection);
+      }
+
+      const v = comuna.valores;
+      const existente = await icaDataModel.getICADataByCommuneAndQuarter(communeId, quarter, connection);
+      if (existente) {
         await icaDataModel.updateICAData(
-          registroExistente.id,
-          conocimiento,
-          uso,
-          educacion,
-          prevision,
-          Number(comuna.predisposition),
+          existente.id, v.knowledge, v.icaUsage, v.education,
+          v.foresight, v.predisposition, connection
         );
       } else {
         await icaDataModel.createICAData(
-          quarter,
-          conocimiento,
-          uso,
-          educacion,
-          prevision,
-          Number(comuna.predisposition),
-          communeId,
-          1,
+          quarter, v.knowledge, v.icaUsage, v.education, v.foresight,
+          v.predisposition, communeId, req.user?.id ?? 1, connection
         );
       }
 
-      const hombres = Number(comuna.icaMen);
-      const mujeres = Number(comuna.icaWomen);
-
-      const generoExistente =
-        await icaGenderModel.getICAGenderByCommuneAndQuarter(
-          communeId,
-          quarter,
-        );
-
+      const generoExistente = await icaGenderModel.getICAGenderByCommuneAndQuarter(communeId, quarter, connection);
       if (generoExistente) {
-        await icaGenderModel.updateICAGender(
-          generoExistente.id,
-          hombres,
-          mujeres,
-        );
+        await icaGenderModel.updateICAGender(generoExistente.id, v.icaMen, v.icaWomen, connection);
       } else {
         await icaGenderModel.createICAGender(
-          quarter,
-          hombres,
-          mujeres,
-          1,
-          communeId,
+          quarter, v.icaMen, v.icaWomen, req.user?.id ?? 1, communeId, connection
         );
       }
     }
 
-    res.json({
-      message: "Datos ICA guardados correctamente",
-      quarter: quarter,
-    });
+    await connection.commit();
+    connection.release();
+    connection = null;
+    return res.json({ message: "Datos ICA guardados correctamente", quarter });
   } catch (error) {
+    if (connection) {
+      try { await connection.rollback(); } catch (rollbackError) {
+        console.error("Error al revertir registro manual ICA:", rollbackError);
+      }
+      connection.release();
+    }
     console.error("ERROR AL GUARDAR DATOS ICA:", error);
-
-    res.status(500).json({
-      message: "Error al guardar los datos ICA",
-      error: error.message,
-    });
+    return res.status(500).json({ message: "Error al guardar los datos ICA", error: error.message });
   }
 }
 
@@ -529,6 +382,7 @@ async function descargarArchivo(req, res) {
       });
     }
 
+    // Buscar el archivo seleccionado en la base de datos.
     const archivo = await fileModel.getFileById(id);
 
     if (!archivo || archivo.type !== "ICA") {
@@ -537,28 +391,155 @@ async function descargarArchivo(req, res) {
       });
     }
 
+    // Comprobar que el Excel exista dentro de uploads.
     const carpetaUploads = path.resolve(process.cwd(), "uploads");
     const rutaArchivo = path.resolve(process.cwd(), archivo.URL);
 
-    // Impedir que la descarga salga de la carpeta uploads.
     if (
       !rutaArchivo.startsWith(carpetaUploads + path.sep) ||
       !fs.existsSync(rutaArchivo)
     ) {
       return res.status(404).json({
-        message: "El archivo ya no está disponible en el servidor.",
+        message: "El archivo original ya no está disponible.",
       });
     }
 
-    return res.download(rutaArchivo, path.basename(archivo.name));
+    // Leer el Excel original de esta tarjeta.
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(rutaArchivo);
+
+    // Convertir cada celda a texto compatible con CSV.
+    function valorCSV(valor) {
+      if (valor === null || valor === undefined) return "";
+
+      if (valor instanceof Date) {
+        valor = valor.toISOString();
+      } else if (typeof valor === "object") {
+        if (Array.isArray(valor.richText)) {
+          valor = valor.richText.map((parte) => parte.text).join("");
+        } else if ("result" in valor) {
+          valor = valor.result ?? "";
+        } else if ("text" in valor) {
+          valor = valor.text ?? "";
+        } else if ("hyperlink" in valor) {
+          valor = valor.text ?? valor.hyperlink;
+        } else {
+          valor = JSON.stringify(valor);
+        }
+      }
+
+      const texto = String(valor);
+      return `"${texto.replace(/"/g, '""')}"`;
+    }
+
+    const lineas = [];
+
+    workbook.eachSheet((hoja) => {
+      // Separar las hojas en el CSV con una línea vacía
+      // y un título para identificar cada una.
+      if (lineas.length > 0) lineas.push("");
+
+      lineas.push(valorCSV(hoja.name));
+
+      hoja.eachRow({ includeEmpty: true }, (fila) => {
+        const celdas = [];
+
+        for (let columna = 1; columna <= fila.cellCount; columna++) {
+          celdas.push(valorCSV(fila.getCell(columna).text || ""));
+        }
+
+        lineas.push(celdas.join(";"));
+      });
+    });
+
+    const contenido = "\uFEFF" + lineas.join("\r\n");
+    const nombreCSV =
+      path.basename(archivo.name, path.extname(archivo.name)) + ".csv";
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename*=UTF-8''${encodeURIComponent(nombreCSV)}`
+    );
+
+    return res.send(contenido);
   } catch (error) {
-    console.error("ERROR AL DESCARGAR ARCHIVO ICA:", error);
+    console.error("ERROR AL CONVERTIR ICA A CSV:", error);
 
     return res.status(500).json({
-      message: "No fue posible descargar el archivo.",
+      message: "No fue posible convertir el Excel seleccionado a CSV.",
     });
   }
 }
+
+function valorCSV(valor) {
+  if (valor === null || valor === undefined) return "";
+
+  return `"${String(valor).replace(/"/g, '""')}"`;
+}
+
+async function descargarICA_CSV(req, res) {
+  try {
+    const [filas] = await db.query(`
+      SELECT
+        c.name AS comuna,
+        d.quarter AS trimestre,
+        d.conocimiento_tecnico AS conocimiento,
+        d.comportamiento_seguro_vida AS comportamiento_seguro_vida,
+        d.educacion_aseguradora AS educacion,
+        d.actitud_prevision AS prevision,
+        d.predisposition AS predisposicion,
+        g.icaMen AS ica_hombres,
+        g.icaWomen AS ica_mujeres
+      FROM icadata d
+      INNER JOIN commune c ON c.id = d.Commune_id
+      LEFT JOIN icagender g
+        ON g.Commune_id = d.Commune_id
+        AND g.quarter = d.quarter
+      ORDER BY d.quarter DESC, c.name ASC
+    `);
+
+    if (filas.length === 0) {
+      return res.status(404).json({
+        message: "No hay datos ICA disponibles para descargar.",
+      });
+    }
+
+    const columnas = [
+      ["comuna", "Comuna"],
+      ["trimestre", "Trimestre"],
+      ["conocimiento", "Conocimiento técnico"],
+      ["comportamiento_seguro_vida", "Comportamiento seguro de vida"],
+      ["educacion", "Educación aseguradora"],
+      ["prevision", "Actitud de previsión"],
+      ["predisposicion", "Predisposición"],
+      ["ica_hombres", "ICA hombres"],
+      ["ica_mujeres", "ICA mujeres"],
+    ];
+
+    const contenido = [
+      columnas.map(([, titulo]) => valorCSV(titulo)).join(";"),
+      ...filas.map((fila) =>
+        columnas.map(([clave]) => valorCSV(fila[clave])).join(";")
+      ),
+    ].join("\r\n");
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="datos_ica.csv"'
+    );
+
+    return res.send("\uFEFF" + contenido);
+  } catch (error) {
+    console.error("Error al generar CSV ICA:", error);
+
+    return res.status(500).json({
+      message: "No fue posible generar el CSV de datos ICA.",
+    });
+  }
+}
+
 module.exports = {
   importarICA,
   obtenerRanking,
@@ -567,5 +548,6 @@ module.exports = {
   obtenerPerfilComunas,
   guardarDatosManuales,
   obtenerHistorial,
-  descargarArchivo
+  descargarArchivo,
+  descargarICA_CSV,
 };
