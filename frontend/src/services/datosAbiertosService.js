@@ -67,6 +67,43 @@ export async function downloadDataset(
   await descargarArchivo(response, filename);
 }
 
+export async function getSurveySemesters() {
+  const response = await fetch(`${DATOS_ABIERTOS_URL}/surveys/semesters`);
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "No fue posible cargar las encuestas SPE."
+    );
+  }
+
+  return Array.isArray(data) ? data : [];
+}
+
+export async function downloadSurveyCsv(semester) {
+  const token = localStorage.getItem("token");
+  if (!token) {
+    throw new Error("Inicia sesión con una cuenta autorizada para descargar las encuestas SPE.");
+  }
+
+  const params = new URLSearchParams({ semester });
+  const response = await fetch(
+    `${DATOS_ABIERTOS_URL}/surveys/download?${params.toString()}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  const disposition = response.headers.get("Content-Disposition");
+  const filename =
+    disposition?.match(/filename="?([^";]+)"?/i)?.[1] ||
+    `encuestas_spe_${semester.replace(/\s+/g, "_")}.csv`;
+
+  await descargarArchivo(response, filename);
+}
+
 export async function getArchivosICA() {
   const token = localStorage.getItem("token");
 

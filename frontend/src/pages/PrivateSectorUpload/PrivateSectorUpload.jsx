@@ -44,6 +44,7 @@ function PrivateSectorUpload() {
     const [file, setFile] = useState(null);
     const [dragging, setDragging] = useState(false);
     const [processing, setProcessing] = useState(false);
+    const [downloadingTemplate, setDownloadingTemplate] = useState(false);
     const [uploadStatus, setUploadStatus] = useState("");
     const [error, setError] = useState("");
     const [history, setHistory] = useState([]);
@@ -232,6 +233,46 @@ function PrivateSectorUpload() {
         }
     }
 
+    async function downloadTemplate() {
+        setError("");
+        setDownloadingTemplate(true);
+
+        try {
+            const response = await fetch(`${PRIVATE_SECTOR_API_URL}/template`, {
+                headers: getAuthHeaders()
+            });
+            const blob = await response.blob();
+
+            if (!response.ok) {
+                let message = "No se pudo descargar la plantilla oficial de Sector Privado.";
+                try {
+                    const result = JSON.parse(await blob.text());
+                    message = result.message || message;
+                } catch (parseError) {
+                    if (!(parseError instanceof SyntaxError)) throw parseError;
+                }
+                throw new Error(message);
+            }
+
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = downloadUrl;
+            link.download = "Plantilla_Sector_Privado_Exportador.xlsx";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => window.URL.revokeObjectURL(downloadUrl), 1000);
+        } catch (downloadError) {
+            console.error("Error descargando la plantilla de Sector Privado:", downloadError);
+            setError(
+                downloadError.message
+                || "No se pudo descargar la plantilla oficial. Inténtalo nuevamente."
+            );
+        } finally {
+            setDownloadingTemplate(false);
+        }
+    }
+
     function handleDrop(event) {
         event.preventDefault();
         setDragging(false);
@@ -311,6 +352,14 @@ function PrivateSectorUpload() {
                     </label>
 
                     <div className="ps-upload-actions">
+                        <button
+                            type="button"
+                            className="ps-btn-secondary"
+                            onClick={downloadTemplate}
+                            disabled={downloadingTemplate}
+                        >
+                            📄 {downloadingTemplate ? "Descargando..." : "Descargar plantilla oficial (Excel)"}
+                        </button>
                         <button type="button" className="ps-btn-primary" onClick={submitFile} disabled={processing}>
                             {processing ? "Procesando..." : "⬆ Subir y procesar"}
                         </button>

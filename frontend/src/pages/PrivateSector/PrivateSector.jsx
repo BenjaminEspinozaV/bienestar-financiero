@@ -29,6 +29,8 @@ import {
     getPrivateSectorDashboard
 } from "../../services/privateSectorService";
 
+import PrivateSectorSurveyResults
+    from "./PrivateSectorSurveyResults";
 
 import "./PrivateSector.css";
 
@@ -242,8 +244,6 @@ function EmptyChart({
     );
 }
 
-
-
 function PrivateSector() {
 
     /*
@@ -296,8 +296,6 @@ function PrivateSector() {
         error,
         setError
     ] = useState("");
-
-
 
     async function loadDashboard(
         semester = ""
@@ -679,6 +677,8 @@ function PrivateSector() {
 
                     </div>
 
+                    <PrivateSectorSurveyResults />
+
                 </main>
 
 
@@ -752,6 +752,8 @@ function PrivateSector() {
 
                     </div>
 
+                    <PrivateSectorSurveyResults />
+
                 </main>
 
 
@@ -809,6 +811,10 @@ function PrivateSector() {
                         </p>
 
                     </div>
+
+                    <PrivateSectorSurveyResults
+                        periods={data?.periods || []}
+                    />
 
                 </main>
 
@@ -1901,6 +1907,10 @@ function PrivateSector() {
                     </div>
 
                 </section>
+
+                <PrivateSectorSurveyResults
+                    periods={data.periods || []}
+                />
 
 
 

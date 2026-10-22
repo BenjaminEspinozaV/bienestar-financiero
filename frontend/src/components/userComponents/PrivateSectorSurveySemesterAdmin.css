@@ -1,0 +1,268 @@
+.spe-semester-admin {
+    display: grid;
+    gap: 22px;
+    max-width: 1100px;
+    margin: 32px auto;
+    color: #f8fafc;
+}
+
+.spe-semester-admin-heading {
+    max-width: 760px;
+}
+
+.spe-semester-admin-heading h1 {
+    margin: 8px 0;
+    color: #f8fafc;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: clamp(28px, 3vw, 38px);
+}
+
+.spe-semester-admin-heading p,
+.spe-semester-empty {
+    margin: 0;
+    color: #91a6c0;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.spe-semester-admin-picker {
+    display: grid;
+    width: min(100%, 320px);
+    gap: 8px;
+    color: #8ea7c4;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+.spe-semester-admin-picker input {
+    min-height: 46px;
+    padding: 0 13px;
+    border: 1px solid rgba(82, 122, 181, 0.3);
+    border-radius: 9px;
+    outline: none;
+    background: #080b18;
+    color: #f8fafc;
+    font: inherit;
+    font-size: 14px;
+}
+
+.spe-semester-admin-picker input:focus {
+    border-color: rgba(34, 211, 238, 0.65);
+}
+
+.spe-semester-state-card,
+.spe-semester-audit {
+    padding: 22px;
+    border: 1px solid rgba(82, 122, 181, 0.25);
+    border-radius: 14px;
+    background: rgba(5, 14, 35, 0.52);
+}
+
+.spe-semester-state-heading,
+.spe-semester-audit-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.spe-semester-state-heading h2 {
+    margin: 7px 0 0;
+    color: #f8fafc;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: 25px;
+}
+
+.spe-semester-status {
+    padding: 7px 12px;
+    border: 1px solid;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.spe-semester-status.open {
+    border-color: rgba(52, 211, 153, 0.32);
+    background: rgba(52, 211, 153, 0.08);
+    color: #6ee7b7;
+}
+
+.spe-semester-status.closed {
+    border-color: rgba(251, 113, 133, 0.32);
+    background: rgba(251, 113, 133, 0.08);
+    color: #fda4af;
+}
+
+.spe-semester-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.spe-semester-metrics article {
+    display: grid;
+    min-height: 105px;
+    align-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 10px;
+    background: rgba(8, 11, 24, 0.8);
+}
+
+.spe-semester-metrics article span,
+.spe-semester-closure-details dt {
+    color: #8192ad;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+}
+
+.spe-semester-metrics article strong {
+    color: #22d3ee;
+    font-size: 30px;
+    font-weight: 500;
+}
+
+.spe-semester-closure-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px;
+    margin: 18px 0 0;
+}
+
+.spe-semester-closure-details dd {
+    margin: 5px 0 0;
+    color: #d7e2f0;
+    font-size: 13px;
+}
+
+.spe-semester-action {
+    min-height: 44px;
+    margin-top: 20px;
+    padding: 0 17px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.spe-semester-action.close {
+    background: #a53d4c;
+    color: #fff;
+}
+
+.spe-semester-action.close:hover:not(:disabled) {
+    background: #c84d5d;
+}
+
+.spe-semester-action.reopen {
+    border-color: rgba(34, 211, 238, 0.35);
+    background: rgba(34, 211, 238, 0.08);
+    color: #22d3ee;
+}
+
+.spe-semester-action:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+.spe-semester-audit-heading {
+    margin-bottom: 16px;
+}
+
+.spe-semester-audit-heading h2 {
+    margin: 0;
+    color: #f8fafc;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: 21px;
+}
+
+.spe-semester-audit-heading > span {
+    color: #22d3ee;
+    font-size: 12px;
+}
+
+.spe-semester-audit-list {
+    display: grid;
+    gap: 10px;
+}
+
+.spe-semester-audit-entry {
+    padding: 15px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 9px;
+    background: rgba(8, 11, 24, 0.62);
+}
+
+.spe-semester-audit-entry > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.spe-semester-audit-entry strong {
+    color: #e8f4fb;
+    font-size: 13px;
+}
+
+.spe-semester-audit-entry span,
+.spe-semester-audit-entry small,
+.spe-semester-audit-entry p {
+    color: #91a6c0;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.spe-semester-audit-entry p {
+    margin: 8px 0 0;
+}
+
+.spe-semester-audit-entry small {
+    display: block;
+    margin-top: 6px;
+    color: #22d3ee;
+}
+
+.spe-semester-admin-message {
+    padding: 13px 15px;
+    border: 1px solid;
+    border-radius: 9px;
+    font-size: 13px;
+}
+
+.spe-semester-admin-message.error {
+    border-color: rgba(255, 71, 87, 0.35);
+    color: #ff9a9f;
+}
+
+.spe-semester-admin-message.success {
+    border-color: rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+}
+
+@media (max-width: 600px) {
+    .spe-semester-state-card,
+    .spe-semester-audit {
+        padding: 16px;
+    }
+
+    .spe-semester-state-heading,
+    .spe-semester-audit-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .spe-semester-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .spe-semester-action {
+        width: 100%;
+    }
+}
