@@ -1,38 +1,72 @@
 const db = require("../config/db");
 
+
 async function createICAGender(
   quarter,
   icaMen,
   icaWomen,
   uploadedBy,
   communeId,
+  connection = db,
 ) {
-  const [result] = await db.query(
+  const [result] = await connection.query(
     `
-        INSERT INTO icagender
-        (
-            quarter,
-            icaMen,
-            icaWomen,
-            uploadDate,
-            uploadedBy,
-            Commune_id
-        )
-        VALUES
-        (
-            ?,
-            ?,
-            ?,
-            NOW(),
-            ?,
-            ?
-        )
+      INSERT INTO icagender (
+        quarter,
+        icaMen,
+        icaWomen,
+        uploadDate,
+        uploadedBy,
+        Commune_id
+      )
+      VALUES (?, ?, ?, NOW(), ?, ?)
     `,
     [quarter, icaMen, icaWomen, uploadedBy, communeId],
   );
 
   return result.insertId;
 }
+
+async function getICAGenderByCommuneAndQuarter(
+  communeId,
+  quarter,
+  connection = db,
+) {
+  const [rows] = await connection.query(
+    `
+      SELECT *
+      FROM icagender
+      WHERE Commune_id = ? AND quarter = ?
+      LIMIT 1
+    `,
+    [communeId, quarter],
+  );
+
+  return rows[0];
+}
+
+async function updateICAGender(
+  id,
+  icaMen,
+  icaWomen,
+  connection = db,
+) {
+  const [result] = await connection.query(
+    `
+      UPDATE icagender
+      SET
+        icaMen = ?,
+        icaWomen = ?,
+        uploadDate = NOW()
+      WHERE id = ?
+    `,
+    [icaMen, icaWomen, id],
+  );
+
+  return result.affectedRows;
+}
+
+
 
 async function getBrecha() {
   const [rows] = await db.query(`
@@ -113,34 +147,8 @@ ORDER BY c.name
   return rows;
 }
 
-async function getICAGenderByCommuneAndQuarter(communeId, quarter) {
-  const [rows] = await db.query(
-    `
-        SELECT *
-        FROM icagender
-        WHERE Commune_id = ?
-        AND quarter = ?
-        LIMIT 1
-    `,
-    [communeId, quarter],
-  );
 
-  return rows[0];
-}
 
-async function updateICAGender(id, icaMen, icaWomen) {
-  await db.query(
-    `
-        UPDATE icagender
-        SET
-            icaMen = ?,
-            icaWomen = ?,
-            uploadDate = NOW()
-        WHERE id = ?
-    `,
-    [icaMen, icaWomen, id],
-  );
-}
 module.exports = {
   createICAGender,
   getBrecha,

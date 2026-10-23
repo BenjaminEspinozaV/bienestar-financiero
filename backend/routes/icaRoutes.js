@@ -48,4 +48,6 @@ router.get("/historial", icaController.obtenerHistorial);
 
 router.get("/archivo/:id/descargar",authenticateToken,icaController.descargarArchivo,);
 
+router.get("/datos-abiertos/csv", icaController.descargarICA_CSV);
+
 module.exports = router;

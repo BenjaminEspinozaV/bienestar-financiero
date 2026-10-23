@@ -1,5 +1,6 @@
 const db = require("../config/db");
 
+
 async function createICAData(
   quarter,
   knowledge,
@@ -9,23 +10,23 @@ async function createICAData(
   predisposition,
   communeId,
   uploadedBy,
+  connection = db,
 ) {
-  const [result] = await db.query(
+  const [result] = await connection.query(
     `
-        INSERT INTO icadata
-        (
-            quarter,
-            conocimiento_tecnico,
-            comportamiento_seguro_vida,
-            educacion_aseguradora,
-            actitud_prevision,
-            predisposition,
-            uploadDate,
-            Commune_id,
-            uploadedBy,
-            status
-        )
-        VALUES (?, ?, ?, ?, ?, ?, NOW(), ?, ?, ?)
+      INSERT INTO icadata (
+        quarter,
+        conocimiento_tecnico,
+        comportamiento_seguro_vida,
+        educacion_aseguradora,
+        actitud_prevision,
+        predisposition,
+        uploadDate,
+        Commune_id,
+        uploadedBy,
+        status
+      )
+      VALUES (?, ?, ?, ?, ?, ?, NOW(), ?, ?, ?)
     `,
     [
       quarter,
@@ -42,6 +43,51 @@ async function createICAData(
 
   return result.insertId;
 }
+
+async function getICADataByCommuneAndQuarter(
+  communeId,
+  quarter,
+  connection = db,
+) {
+  const [rows] = await connection.query(
+    `
+      SELECT id
+      FROM icadata
+      WHERE Commune_id = ? AND quarter = ?
+      LIMIT 1
+    `,
+    [communeId, quarter],
+  );
+
+  return rows[0];
+}
+
+async function updateICAData(
+  id,
+  knowledge,
+  usage,
+  education,
+  foresight,
+  predisposition,
+  connection = db,
+) {
+  const [result] = await connection.query(
+    `
+      UPDATE icadata
+      SET
+        conocimiento_tecnico = ?,
+        comportamiento_seguro_vida = ?,
+        educacion_aseguradora = ?,
+        actitud_prevision = ?,
+        predisposition = ?
+      WHERE id = ?
+    `,
+    [knowledge, usage, education, foresight, predisposition, id],
+  );
+
+  return result.affectedRows;
+}
+
 
 async function getPerfilPorComuna() {
   const [rows] = await db.query(`
@@ -257,44 +303,7 @@ async function getPerfil() {
   return rows[0];
 }
 
-async function getICADataByCommuneAndQuarter(communeId, quarter) {
-  const [rows] = await db.query(
-    `
-        SELECT id
-        FROM icadata
-        WHERE Commune_id = ?
-        AND quarter = ?
-    `,
-    [communeId, quarter],
-  );
 
-  return rows[0];
-}
-
-async function updateICAData(
-  id,
-  knowledge,
-  usage,
-  education,
-  foresight,
-  predisposition,
-) {
-  const [result] = await db.query(
-    `
-        UPDATE icadata
-        SET
-            conocimiento_tecnico = ?,
-            comportamiento_seguro_vida = ?,
-            educacion_aseguradora = ?,
-            actitud_prevision = ?,
-            predisposition = ?
-        WHERE id = ?
-    `,
-    [knowledge, usage, education, foresight, predisposition, id],
-  );
-
-  return result.affectedRows;
-}
 
 module.exports = {
   createICAData,
