@@ -124,6 +124,7 @@ export async function getArchivosICA() {
   return Array.isArray(data) ? data : data.archivos || [];
 }
 
+
 export async function downloadArchivoICA(archivo) {
   const token = localStorage.getItem("token");
 
@@ -136,5 +137,14 @@ export async function downloadArchivoICA(archivo) {
     }
   );
 
-  await descargarArchivo(response, archivo.name);
+  const nombreCSV =
+    archivo.name.replace(/\.[^.]+$/, "") + ".csv";
+
+  await descargarArchivo(response, nombreCSV);
+}
+
+export async function downloadICA_CSV() {
+  const response = await fetch(`${ICA_URL}/datos-abiertos/csv`);
+
+  await descargarArchivo(response, "datos_ica.csv");
 }

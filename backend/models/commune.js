@@ -37,7 +37,7 @@ async function getCommuneById(id) {
 
 // Obtener comunas activas de una sede específica
 async function getCommunesByBranch(branchId) {
-    const [rows] = await db.query(`
+  const [rows] = await db.query(`
         SELECT
             id,
             name,
@@ -49,44 +49,42 @@ async function getCommunesByBranch(branchId) {
         ORDER BY id DESC
     `, [branchId]);
 
-    return rows;
+  return rows;
 }
 
-// Crear comuna
-async function createCommune(name, status, branchId) {
-  const [result] = await db.query(
+
+async function createCommune(name, status, branchId, connection = db) {
+  const [result] = await connection.query(
     `
-        INSERT INTO commune (
-            name,
-            status,
-            Branch_id
-        )
-        VALUES (?, ?, ?)
+      INSERT INTO commune (name, status, Branch_id)
+      VALUES (?, ?, ?)
     `,
-    [name, status, branchId],
+    [name, status, branchId]
   );
 
   return result.insertId;
 }
 
-// Actualizar comuna
-async function updateCommune(id, name, status, branchId) {
-  const [result] = await db.query(
+async function updateCommune(id, name, status, branchId, connection = db) {
+  const [result] = await connection.query(
     `
-        UPDATE commune
-        SET
-            name = ?,
-            status = ?,
-            Branch_id = ?
-        WHERE id = ?
+      UPDATE commune
+      SET name = ?, status = ?, Branch_id = ?
+      WHERE id = ?
     `,
-    [name, status, branchId, id],
+    [name, status, branchId, id]
   );
 
   return result.affectedRows;
 }
 
-// Eliminar comuna
+async function updateCommuneStatus(id, status, connection = db) {
+  await connection.query(
+    "UPDATE commune SET status = ? WHERE id = ?",
+    [status, id]
+  );
+}
+
 async function deleteCommune(id) {
   const [result] = await db.query(
     `
@@ -99,9 +97,6 @@ async function deleteCommune(id) {
   return result.affectedRows;
 }
 
-async function updateCommuneStatus(id, status) {
-  await db.query("UPDATE commune SET status = ? WHERE id = ?", [status, id]);
-}
 
 module.exports = {
   getAllCommunes,

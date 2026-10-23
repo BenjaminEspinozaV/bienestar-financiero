@@ -92,9 +92,8 @@ function Paginacion({ paginaActual, totalElementos, cambiarPagina }) {
             <button
               key={pagina}
               type="button"
-              className={`open-data-page-button ${
-                paginaActual === pagina ? "active" : ""
-              }`}
+              className={`open-data-page-button ${paginaActual === pagina ? "active" : ""
+                }`}
               aria-current={paginaActual === pagina ? "page" : undefined}
               onClick={() => cambiarPagina(pagina)}
             >
@@ -231,7 +230,7 @@ function DatosAbiertos() {
         if (activo) {
           setErrorArchivos(
             errorCarga.message ||
-              "No se pudo cargar el historial de Excel."
+            "No se pudo cargar el historial de Excel."
           );
         }
       } finally {
@@ -272,32 +271,38 @@ function DatosAbiertos() {
       setErrorArchivos("");
       setDescargandoArchivo(archivo.id);
 
+      // Descarga el CSV correspondiente a esta tarjeta
       await downloadArchivoICA(archivo);
     } catch (errorDescarga) {
       console.error(errorDescarga);
 
       setErrorArchivos(
-        errorDescarga.message || "No se pudo descargar el Excel."
+        errorDescarga.message || "No se pudo descargar el CSV del ICA."
       );
     } finally {
       setDescargandoArchivo(null);
     }
   }
 
+
   async function handleDescargarEncuestaSPE(semester) {
     try {
       setErrorEncuestasSPE("");
       setDescargandoEncuestaSPE(semester);
+
       await downloadSurveyCsv(semester);
     } catch (errorDescarga) {
       console.error(errorDescarga);
+
       setErrorEncuestasSPE(
-        errorDescarga.message || "No fue posible descargar el CSV de encuestas SPE."
+        errorDescarga.message ||
+          "No fue posible descargar el CSV de encuestas SPE."
       );
     } finally {
       setDescargandoEncuestaSPE("");
     }
   }
+
 
   const totalRows = datasets.reduce(
     (total, dataset) => total + Number(dataset.registros || 0),
@@ -360,7 +365,7 @@ function DatosAbiertos() {
             aria-label="Archivos Excel subidos"
           >
             <div className="open-datasets-heading">
-              <h2>Mis archivos subidos</h2>
+              <h2>Archivos ICA</h2>
               <span>{archivosICA.length} archivos</span>
             </div>
 
@@ -387,7 +392,7 @@ function DatosAbiertos() {
                       key={archivo.id}
                     >
                       <span className="open-dataset-label">
-                        EXCEL · {archivo.type}
+                        CSV · ICA
                       </span>
 
                       <h2>{archivo.name}</h2>
@@ -412,8 +417,8 @@ function DatosAbiertos() {
                         onClick={() => handleDescargarExcel(archivo)}
                       >
                         {descargandoArchivo === archivo.id
-                          ? "Descargando..."
-                          : "Descargar Excel"}
+                          ? "Generando CSV..."
+                          : "Descargar CSV"}
                       </button>
                     </article>
                   ))}
