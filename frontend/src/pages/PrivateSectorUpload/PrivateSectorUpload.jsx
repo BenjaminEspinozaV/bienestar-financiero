@@ -41,10 +41,10 @@ function getAuthHeaders() {
 
 function PrivateSectorUpload() {
     const [activeTab, setActiveTab] = useState("excel");
-    const [mode, setMode] = useState("replace");
     const [file, setFile] = useState(null);
     const [dragging, setDragging] = useState(false);
     const [processing, setProcessing] = useState(false);
+    const [downloadingTemplate, setDownloadingTemplate] = useState(false);
     const [uploadStatus, setUploadStatus] = useState("");
     const [error, setError] = useState("");
     const [history, setHistory] = useState([]);
@@ -173,8 +173,7 @@ function PrivateSectorUpload() {
                     barriers: [form.barrier1, form.barrier2, form.barrier3].map((name) => ({
                         name: name.trim(),
                         count: 1
-                    })),
-                    mode
+                    }))
                 })
             });
             const result = await response.json();
@@ -210,7 +209,6 @@ function PrivateSectorUpload() {
             const payload = new FormData();
             payload.append("file", file);
             payload.append("semester", semester);
-            payload.append("mode", mode);
             setUploadStatus("Procesando datos");
             const endpoint = file.name.toLowerCase().endsWith(".csv") ? "upload-csv" : "upload-excel";
             const response = await fetch(`${PRIVATE_SECTOR_API_URL}/${endpoint}`, {
@@ -232,6 +230,46 @@ function PrivateSectorUpload() {
             setUploadStatus("");
         } finally {
             setProcessing(false);
+        }
+    }
+
+    async function downloadTemplate() {
+        setError("");
+        setDownloadingTemplate(true);
+
+        try {
+            const response = await fetch(`${PRIVATE_SECTOR_API_URL}/template`, {
+                headers: getAuthHeaders()
+            });
+            const blob = await response.blob();
+
+            if (!response.ok) {
+                let message = "No se pudo descargar la plantilla oficial de Sector Privado.";
+                try {
+                    const result = JSON.parse(await blob.text());
+                    message = result.message || message;
+                } catch (parseError) {
+                    if (!(parseError instanceof SyntaxError)) throw parseError;
+                }
+                throw new Error(message);
+            }
+
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = downloadUrl;
+            link.download = "Plantilla_Sector_Privado_Exportador.xlsx";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => window.URL.revokeObjectURL(downloadUrl), 1000);
+        } catch (downloadError) {
+            console.error("Error descargando la plantilla de Sector Privado:", downloadError);
+            setError(
+                downloadError.message
+                || "No se pudo descargar la plantilla oficial. Inténtalo nuevamente."
+            );
+        } finally {
+            setDownloadingTemplate(false);
         }
     }
 
@@ -286,29 +324,6 @@ function PrivateSectorUpload() {
                                 <option value="S2 2026" />
                             </datalist>
                         </div>
-                        <fieldset className="ps-mode-field">
-                            <legend>MODO DE ACTUALIZACIÓN</legend>
-                            <label>
-                                <input
-                                    type="radio"
-                                    name="update-mode"
-                                    value="replace"
-                                    checked={mode === "replace"}
-                                    onChange={() => setMode("replace")}
-                                />
-                                Reemplazar datos del semestre
-                            </label>
-                            <label>
-                                <input
-                                    type="radio"
-                                    name="update-mode"
-                                    value="append"
-                                    checked={mode === "append"}
-                                    onChange={() => setMode("append")}
-                                />
-                                Agregar/complementar datos
-                            </label>
-                        </fieldset>
                     </div>
 
                     <label
@@ -337,6 +352,14 @@ function PrivateSectorUpload() {
                     </label>
 
                     <div className="ps-upload-actions">
+                        <button
+                            type="button"
+                            className="ps-btn-secondary"
+                            onClick={downloadTemplate}
+                            disabled={downloadingTemplate}
+                        >
+                            📄 {downloadingTemplate ? "Descargando..." : "Descargar plantilla oficial (Excel)"}
+                        </button>
                         <button type="button" className="ps-btn-primary" onClick={submitFile} disabled={processing}>
                             {processing ? "Procesando..." : "⬆ Subir y procesar"}
                         </button>

@@ -61,6 +61,16 @@ function readExcel(filePath) {
     if (investmentColumns.length !== 1) {
         throw investmentColumnError();
     }
+    const investmentHeader = XLSX.utils.sheet_to_json(investmentSheet, {
+        raw: false,
+        defval: "",
+        header: 1
+    })[0] || [];
+    const investmentColumnIndex = investmentHeader.findIndex((column) => (
+        normalizeForComparison(column)
+        === normalizeForComparison(investmentColumns[0])
+    ));
+    const investmentRange = XLSX.utils.decode_range(investmentSheet["!ref"]);
 
     const barriers = XLSX.utils.sheet_to_json(barriersSheet, {
         raw: false,
@@ -71,6 +81,10 @@ function readExcel(filePath) {
         expectations,
         investment,
         investmentColumn: investmentColumns[0],
+        investmentColumnIndex: investmentRange.s.c + investmentColumnIndex,
+        investmentHeaderRow: investmentRange.s.r,
+        investmentLastRow: investmentRange.e.r,
+        investmentSheet,
         barriers
     };
 }
@@ -80,16 +94,44 @@ function processExcel(filePath) {
 
     let positiveCount = 0;
     let negativeCount = 0;
+    const invalidResponses = [];
 
-    data.investment.forEach((row) => {
-        const value = normalizeForComparison(row[data.investmentColumn]);
+    for (
+        let rowIndex = data.investmentHeaderRow + 1;
+        rowIndex <= data.investmentLastRow;
+        rowIndex++
+    ) {
+        const cell = data.investmentSheet[
+            XLSX.utils.encode_cell({
+                r: rowIndex,
+                c: data.investmentColumnIndex
+            })
+        ];
+        const rawValue = cell ? XLSX.utils.format_cell(cell).trim() : "";
+        const value = normalizeForComparison(rawValue);
 
         if (value === "si") {
             positiveCount++;
         } else if (value === "no") {
             negativeCount++;
+        } else {
+            invalidResponses.push({
+                row: rowIndex + 1,
+                value: rawValue || "[vacía]"
+            });
         }
-    });
+    }
+
+    if (invalidResponses.length > 0) {
+        const details = invalidResponses
+            .map(({ row, value }) => `fila ${row}: ${value}`)
+            .join("; ");
+        const error = new Error(
+            `No se pudo importar el archivo. ${details}. Solo se permiten Sí y No.`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
 
     const companyCount = positiveCount + negativeCount;
 

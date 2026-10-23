@@ -5,7 +5,9 @@ import Footer from "../../components/Footer";
 
 import {
   downloadDataset,
+  downloadSurveyCsv,
   getDatasets,
+  getSurveySemesters,
   getArchivosICA,
   downloadArchivoICA,
 } from "../../services/datosAbiertosService";
@@ -14,6 +16,16 @@ import "../User/dashboard.css";
 import "./DatosAbiertos.css";
 
 const ELEMENTOS_POR_PAGINA = 6;
+
+function tienePermisoDescargaEncuestas() {
+  try {
+    const usuario = JSON.parse(localStorage.getItem("user") || "null");
+    const rol = String(usuario?.role || "").toUpperCase();
+    return rol === "ADMIN" || rol === "SUPERVISOR" || rol === "SURVEYOR";
+  } catch {
+    return false;
+  }
+}
 
 function DatasetCard({ dataset, onDownload, downloading }) {
   return (
@@ -137,6 +149,11 @@ function DatosAbiertos() {
   const [cargandoArchivos, setCargandoArchivos] = useState(true);
   const [errorArchivos, setErrorArchivos] = useState("");
   const [descargandoArchivo, setDescargandoArchivo] = useState(null);
+  const [encuestasSPE, setEncuestasSPE] = useState([]);
+  const [cargandoEncuestasSPE, setCargandoEncuestasSPE] = useState(true);
+  const [errorEncuestasSPE, setErrorEncuestasSPE] = useState("");
+  const [descargandoEncuestaSPE, setDescargandoEncuestaSPE] = useState("");
+  const [permiteDescargarEncuestas] = useState(tienePermisoDescargaEncuestas);
 
   const [paginaExcel, setPaginaExcel] = useState(1);
   const [paginaDatasets, setPaginaDatasets] = useState(1);
@@ -165,6 +182,32 @@ function DatosAbiertos() {
     }
 
     cargarDatasets();
+
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let activo = true;
+
+    async function cargarEncuestasSPE() {
+      try {
+        const semestres = await getSurveySemesters();
+        if (activo) setEncuestasSPE(semestres);
+      } catch (errorCarga) {
+        console.error(errorCarga);
+        if (activo) {
+          setErrorEncuestasSPE(
+            errorCarga.message || "No fue posible cargar las encuestas SPE."
+          );
+        }
+      } finally {
+        if (activo) setCargandoEncuestasSPE(false);
+      }
+    }
+
+    cargarEncuestasSPE();
 
     return () => {
       activo = false;
@@ -242,6 +285,25 @@ function DatosAbiertos() {
   }
 
 
+  async function handleDescargarEncuestaSPE(semester) {
+    try {
+      setErrorEncuestasSPE("");
+      setDescargandoEncuestaSPE(semester);
+
+      await downloadSurveyCsv(semester);
+    } catch (errorDescarga) {
+      console.error(errorDescarga);
+
+      setErrorEncuestasSPE(
+        errorDescarga.message ||
+          "No fue posible descargar el CSV de encuestas SPE."
+      );
+    } finally {
+      setDescargandoEncuestaSPE("");
+    }
+  }
+
+
   const totalRows = datasets.reduce(
     (total, dataset) => total + Number(dataset.registros || 0),
     0
@@ -268,8 +330,9 @@ function DatosAbiertos() {
               <span className="dashboard-eyebrow">OPEN DATA</span>
               <h1>Datos Abiertos</h1>
               <p>
-                Todos los datos que alimentan los dashboards del
-                observatorio son de acceso libre y descarga gratuita.
+                Consultá los datasets publicados y los recursos del
+                observatorio. Las respuestas individuales de encuestas SPE
+                tienen descarga restringida a cuentas autorizadas.
               </p>
             </div>
           </section>
@@ -419,6 +482,91 @@ function DatosAbiertos() {
                   cambiarPagina={setPaginaDatasets}
                 />
               </>
+            )}
+          </section>
+
+          {/* ENCUESTAS SPE */}
+          <section
+            className="open-datasets-section"
+            aria-label="Encuestas del Sector Privado Exportador"
+          >
+            <div className="open-datasets-heading">
+              <h2>Encuestas SPE</h2>
+              <span>
+                {encuestasSPE.length}{" "}
+                {encuestasSPE.length === 1 ? "semestre" : "semestres"}
+              </span>
+            </div>
+
+            {errorEncuestasSPE && (
+              <p className="open-data-download-error" role="alert">
+                {errorEncuestasSPE}
+              </p>
+            )}
+
+            {cargandoEncuestasSPE ? (
+              <p className="dashboard-loading" role="status">
+                Cargando semestres de encuestas...
+              </p>
+            ) : encuestasSPE.length === 0 ? (
+              !errorEncuestasSPE && (
+                <p className="open-data-empty">
+                  Todavía no hay encuestas SPE registradas.
+                </p>
+              )
+            ) : (
+              <div className="open-datasets-grid">
+                {encuestasSPE.map(({ semester, surveyCount }) => (
+                  <article
+                    className="open-dataset-card open-survey-card"
+                    key={semester}
+                  >
+                    <span className="open-dataset-label">
+                      ENCUESTAS SPE · ACCESO AUTORIZADO
+                    </span>
+
+                    <h2>Encuestas del Sector Privado Exportador</h2>
+
+                    <p className="open-dataset-description">
+                      Respuestas individuales almacenadas en el observatorio.
+                      Esta exportación puede incluir respuestas de texto abierto.
+                    </p>
+
+                    <dl className="open-dataset-details">
+                      <div>
+                        <dt>Semestre</dt>
+                        <dd>{semester}</dd>
+                      </div>
+                      <div>
+                        <dt>Encuestas</dt>
+                        <dd>{Number(surveyCount || 0).toLocaleString("es-BO")}</dd>
+                      </div>
+                      <div>
+                        <dt>Formato disponible</dt>
+                        <dd>CSV</dd>
+                      </div>
+                    </dl>
+
+                    {permiteDescargarEncuestas ? (
+                      <button
+                        className="open-dataset-download"
+                        type="button"
+                        disabled={Boolean(descargandoEncuestaSPE)}
+                        onClick={() => handleDescargarEncuestaSPE(semester)}
+                      >
+                        {descargandoEncuestaSPE === semester
+                          ? "Generando CSV..."
+                          : "Descargar CSV"}
+                      </button>
+                    ) : (
+                      <p className="open-survey-authorization" role="note">
+                        La descarga completa requiere iniciar sesión con una
+                        cuenta ADMIN, SUPERVISOR o SURVEYOR autorizada.
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
             )}
           </section>
 

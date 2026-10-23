@@ -184,7 +184,7 @@ async function mergeDataset(data) {
         await connection.beginTransaction();
 
         const semester = normalizeSemester(data.semester);
-        const mode = data.mode === "append" ? "append" : "replace";
+        const mode = data.mode === "replace" ? "replace" : "append";
         let fileId = data.file_id || null;
 
         const [existingPeriods] = await connection.query(`

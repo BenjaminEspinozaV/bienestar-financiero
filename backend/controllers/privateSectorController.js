@@ -6,9 +6,15 @@ require("../services/excelService");
 
 const csvService =
 require("../services/csvService");
-const XLSX = require("xlsx");
+const privateSectorSurveyModel =
+    require("../models/privateSectorSurvey");
+const {
+    SurveyValidationError,
+    parseSurveyWorkbook
+} = require("../services/privateSectorSurveyParser");
 const crypto = require("crypto");
 const fs = require("fs");
+const path = require("path");
 
 async function getFileSha256(filePath) {
     const content = await fs.promises.readFile(filePath);
@@ -249,6 +255,57 @@ function getIceComparison(
     };
 }
 
+function getInvestmentCounts(rows, companyCount, positiveCount) {
+    const manualCounts = {
+        Favorable: 0,
+        Neutral: 0,
+        Desfavorable: 0
+    };
+    const categories = new Map([
+        ["favorable", "Favorable"],
+        ["neutral", "Neutral"],
+        ["desfavorable", "Desfavorable"]
+    ]);
+
+    rows.forEach((row) => {
+        if (Number(row.questionNumber) !== 0) {
+            return;
+        }
+
+        const category = String(row.name || "")
+            .trim()
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "");
+        const label = categories.get(category);
+
+        if (label) {
+            manualCounts[label] += toNumber(row.count);
+        }
+    });
+
+    const manualCompanyCount = Object.values(manualCounts)
+        .reduce((total, count) => total + count, 0);
+    const investmentCompanyCount = Math.max(
+        0,
+        toNumber(companyCount) - manualCompanyCount
+    );
+    const binaryPositiveCount = Math.max(
+        0,
+        toNumber(positiveCount) - manualCounts.Favorable
+    );
+
+    return {
+        manualCounts,
+        manualCompanyCount,
+        investmentCompanyCount,
+        positiveCount: binaryPositiveCount,
+        negativeCount: Math.max(
+            0,
+            investmentCompanyCount - binaryPositiveCount
+        )
+    };
+}
 
 
 async function getDashboard(
@@ -391,19 +448,20 @@ async function getDashboard(
             );
 
 
-        const positiveCount =
-            toNumber(
-                selected.positiveCount
-            );
-
-
-        const negativeCount =
-            Math.max(
-                companyCount
-                -
-                positiveCount,
-                0
-            );
+        const investmentCounts = getInvestmentCounts(
+            macroRows,
+            companyCount,
+            selected.positiveCount
+        );
+        const {
+            manualCounts,
+            manualCompanyCount,
+            investmentCompanyCount,
+            positiveCount: binaryPositiveCount,
+            negativeCount: binaryNegativeCount
+        } = investmentCounts;
+        const positiveCount = toNumber(selected.positiveCount);
+        const negativeCount = Math.max(companyCount - positiveCount, 0);
 
 
         /*
@@ -414,6 +472,11 @@ async function getDashboard(
             getPercentage(
                 positiveCount,
                 companyCount
+            );
+        const binaryInvestmentPercentage =
+            getPercentage(
+                binaryPositiveCount,
+                investmentCompanyCount
             );
 
 
@@ -459,6 +522,11 @@ async function getDashboard(
                 );
             const previousMacro =
                 groupMacroExpectations(previousMacroRows);
+            const previousInvestmentCounts = getInvestmentCounts(
+                previousMacroRows,
+                previousSelected.companyCount,
+                previousSelected.positiveCount
+            );
             const previousCompanyCount =
                 toNumber(previousSelected.companyCount);
 
@@ -474,6 +542,13 @@ async function getDashboard(
                         previousCompanyCount
                     )
                     : null,
+                binaryInvestmentPercentage:
+                    previousInvestmentCounts.investmentCompanyCount > 0
+                        ? getPercentage(
+                            previousInvestmentCounts.positiveCount,
+                            previousInvestmentCounts.investmentCompanyCount
+                        )
+                        : null,
                 macroSummary: {
                     pib: getMainResponse(previousMacro.pib),
                     inflation: getMainResponse(previousMacro.inflation),
@@ -589,6 +664,16 @@ async function getDashboard(
 
                 negativeCount,
 
+                binaryPositiveCount,
+
+                binaryNegativeCount,
+
+                binaryInvestmentCompanyCount: investmentCompanyCount,
+
+                binaryInvestmentPercentage,
+
+                manualInvestmentCompanyCount: manualCompanyCount,
+
                 investmentPercentage,
 
                 uploadBy:
@@ -636,6 +721,30 @@ async function getDashboard(
                 }
 
             ],
+
+            binaryInvestment: [
+                {
+                    name: "Sí",
+                    count: binaryPositiveCount,
+                    percentage: binaryInvestmentPercentage
+                },
+                {
+                    name: "No",
+                    count: binaryNegativeCount,
+                    percentage: getPercentage(
+                        binaryNegativeCount,
+                        investmentCompanyCount
+                    )
+                }
+            ],
+
+            manualInvestment: Object.entries(manualCounts).map(
+                ([name, count]) => ({
+                    name,
+                    count,
+                    percentage: getPercentage(count, manualCompanyCount)
+                })
+            ),
 
 
             barriers,
@@ -775,7 +884,7 @@ async function createManual(
                 totalCompanies * percentages.favorable / 100
             ),
             uploadBy: req.user.id,
-            mode: data.mode,
+            mode: "append",
             macro: [
                 { name: "Favorable", count: favorableCount, questionNumber: 0 },
                 { name: "Neutral", count: neutralCount, questionNumber: 0 },
@@ -872,7 +981,7 @@ async function uploadExcel(req,res){
             ICE: 60,
             positiveCount: excelData.positiveCount,
             uploadBy: req.user.id,
-            mode: req.body.mode,
+            mode: "append",
             file: {
                 URL: req.file.path,
                 name: req.file.originalname,
@@ -961,7 +1070,7 @@ async function uploadCSV(req,res){
             ICE: 60,
             positiveCount: 0,
             uploadBy: req.user.id,
-            mode: req.body.mode,
+            mode: "append",
             file: {
                 URL: req.file.path,
                 name: req.file.originalname,
@@ -999,47 +1108,123 @@ async function uploadCSV(req,res){
 
 }
 
-function downloadTemplate(req, res) {
-    const workbook = XLSX.utils.book_new();
-    const sheets = [
-        {
-            name: "Expectativas",
-            headers: ["PIB", "Inflación", "Tipo de cambio"],
-            sample: ["Aumentará", "Se mantendrá estable", "Depreciación"]
-        },
-        {
-            name: "Inversión",
-            headers: ["Propensión a invertir"],
-            sample: ["Sí"]
-        },
-        {
-            name: "Barreras",
-            headers: ["Barrera 1", "Barrera 2", "Barrera 3"],
-            sample: ["Logística", "Financiamiento", "Certificaciones"]
-        }
-    ];
+async function downloadTemplate(req, res) {
+    const templatePath = path.resolve(
+        __dirname,
+        "../templates/Plantilla_Sector_Privado_Exportador.xlsx"
+    );
 
-    for (const sheet of sheets) {
-        XLSX.utils.book_append_sheet(
-            workbook,
-            XLSX.utils.aoa_to_sheet([sheet.headers, sheet.sample]),
-            sheet.name
+    try {
+        const buffer = await fs.promises.readFile(templatePath);
+        res.setHeader(
+            "Content-Type",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         );
+        res.setHeader(
+            "Content-Disposition",
+            'attachment; filename="Plantilla_Sector_Privado_Exportador.xlsx"'
+        );
+        return res.send(buffer);
+    } catch (error) {
+        console.error("Error descargando la plantilla de Sector Privado:", error);
+        return res.status(500).json({
+            message: "No se pudo descargar la plantilla oficial de Sector Privado."
+        });
+    }
+}
+
+async function downloadSurveyTemplate(req, res) {
+    const templatePath = path.resolve(
+        __dirname,
+        "../templates/Plantilla_Encuesta_Sector_Privado.xlsx"
+    );
+
+    try {
+        const buffer = await fs.promises.readFile(templatePath);
+        res.setHeader(
+            "Content-Type",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        );
+        res.setHeader(
+            "Content-Disposition",
+            'attachment; filename="Plantilla_Encuesta_Sector_Privado.xlsx"'
+        );
+        return res.send(buffer);
+    } catch (error) {
+        console.error("Error descargando la plantilla de encuesta:", error);
+        return res.status(500).json({
+            message: "No se pudo descargar la plantilla de encuesta."
+        });
+    }
+}
+
+async function uploadSurvey(req, res) {
+    if (!req.file || !req.file.buffer) {
+        return res.status(400).json({
+            message: "Selecciona un archivo Excel XLSX para importar."
+        });
     }
 
-    const buffer = XLSX.write(workbook, {
-        type: "buffer",
-        bookType: "xlsx"
-    });
-    res.setHeader(
-        "Content-Type",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    const semester = String(req.body.semester || "").trim().toUpperCase().replace(/\s+/g, " ");
+    if (!/^S[12] \d{4}$/.test(semester)) {
+        return res.status(400).json({
+            message: "El semestre debe tener el formato S1 2026 o S2 2026."
+        });
+    }
+
+    const fileName = path.win32.basename(
+        path.posix.basename(String(req.file.originalname || "").trim())
     );
-    res.setHeader(
-        "Content-Disposition",
-        'attachment; filename="Plantilla Sector Privado.xlsx"'
-    );
-    return res.send(buffer);
+    if (!fileName || Buffer.byteLength(fileName, "utf8") > 255) {
+        return res.status(400).json({
+            message: "El nombre del archivo está vacío o supera 255 bytes."
+        });
+    }
+    if (path.extname(fileName).toLowerCase() !== ".xlsx") {
+        return res.status(400).json({
+            message: "Para esta importación selecciona un archivo .xlsx."
+        });
+    }
+
+    try {
+        const parsed = parseSurveyWorkbook(req.file.buffer);
+        const fileSha256 = crypto
+            .createHash("sha256")
+            .update(req.file.buffer)
+            .digest("hex");
+        const result = await privateSectorSurveyModel.importSurveyFile({
+            semester,
+            fileName,
+            fileSha256,
+            questions: parsed.questions,
+            respondents: parsed.respondents
+        });
+
+        return res.status(201).json({
+            message: `Importación exitosa: ${result.respondentCount} empresas encuestadas y ${result.answerCount} respuestas registradas.`,
+            respondentCount: result.respondentCount,
+            answerCount: result.answerCount,
+            semester: result.semester
+        });
+    } catch (error) {
+        if (error instanceof SurveyValidationError) {
+            return res.status(error.statusCode).json({
+                message: error.message,
+                errors: error.errors
+            });
+        }
+
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({
+                message: error.message
+            });
+        }
+
+        console.error("Error importando encuestas del Sector Privado:", error);
+        return res.status(500).json({
+            message: "No se pudo completar la importación de encuestas. No se guardó información."
+        });
+    }
 }
 
 async function getHistory(req,res){
@@ -1073,5 +1258,7 @@ module.exports = {
     uploadExcel,
     uploadCSV,
     downloadTemplate,
+    downloadSurveyTemplate,
+    uploadSurvey,
     getHistory
 };

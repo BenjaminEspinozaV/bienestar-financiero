@@ -114,7 +114,8 @@ function App() {
                     element={
                         <ProtectedRoute
                             allowedRoles={[
-                                "ADMIN"
+                                "ADMIN",
+                                "SUPERVISOR"
                             ]}
                         >
                             <PrivateSectorUpload />

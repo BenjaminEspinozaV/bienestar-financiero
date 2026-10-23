@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import CreateSupervisorForm from "../../components/userComponents/CreateSupervisorForm";
 import CreateSurveyorForm from "../../components/userComponents/CreateSurveyorForm";
@@ -35,6 +35,11 @@ import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import ImportarICA from "./ImportarICA";
 import PrivateSectorUpload from "../PrivateSectorUpload/PrivateSectorUpload";
+import PrivateSectorSurveyUpload from "../../components/userComponents/PrivateSectorSurveyUpload";
+import PrivateSectorSurveySemesterAdmin from "../../components/userComponents/PrivateSectorSurveySemesterAdmin";
+import { getPrivateSectorSurveyResults } from "../../services/privateSectorSurveyResultsService";
+import { getPrivateSectorSurveyImportHistory } from "../../services/privateSectorSurveyImportHistoryService";
+import { getPrivateSectorSurveySemesterStatus } from "../../services/privateSectorSurveySemesterService";
 
 import "./dashboard.css";
 
@@ -57,12 +62,74 @@ function UserDashboard() {
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
+  const [surveyorSection, setSurveyorSection] = useState("ica");
+  const [surveyorSpeResults, setSurveyorSpeResults] = useState(null);
+  const [surveyorSpeSemester, setSurveyorSpeSemester] = useState("");
+  const [surveyorSpeLoading, setSurveyorSpeLoading] = useState(false);
+  const [surveyorSpeError, setSurveyorSpeError] = useState("");
+  const [surveyorSpeImportHistory, setSurveyorSpeImportHistory] = useState([]);
+  const [surveyorSpeHistoryLoading, setSurveyorSpeHistoryLoading] = useState(false);
+  const [surveyorSpeHistoryError, setSurveyorSpeHistoryError] = useState("");
+  const [surveyorSpeSemesterStatus, setSurveyorSpeSemesterStatus] = useState(null);
   const role = String(currentUser?.role || "").toUpperCase();
   const isAdmin = role === "ADMIN";
   const isSupervisor = role === "SUPERVISOR";
   const isSurveyor = role === "SURVEYOR";
   const hasBranch = Boolean(currentUser?.branchId);
   const [activeTab, setActiveTab] = useState("inicio");
+  const loadSurveyorSpeImportHistory = useCallback(async (semester) => {
+    if (!semester) {
+      setSurveyorSpeImportHistory([]);
+      return;
+    }
+
+    setSurveyorSpeHistoryLoading(true);
+    setSurveyorSpeHistoryError("");
+    setSurveyorSpeImportHistory([]);
+
+    try {
+      const imports = await getPrivateSectorSurveyImportHistory(semester);
+      setSurveyorSpeImportHistory(imports);
+    } catch (loadError) {
+      console.error("Error cargando el historial de importaciones SPE:", loadError);
+      setSurveyorSpeHistoryError(
+        loadError.message || "No se pudo cargar el historial de encuestas SPE.",
+      );
+    } finally {
+      setSurveyorSpeHistoryLoading(false);
+    }
+  }, []);
+  const loadSurveyorSpeResults = useCallback(async (semester = "") => {
+    setSurveyorSpeLoading(true);
+    setSurveyorSpeError("");
+
+    try {
+      const results = await getPrivateSectorSurveyResults(semester);
+      const selectedSemester = results.semester || semester;
+      setSurveyorSpeResults(results);
+      setSurveyorSpeSemester(selectedSemester);
+      if (selectedSemester) {
+        try {
+          const status = await getPrivateSectorSurveySemesterStatus(selectedSemester);
+          setSurveyorSpeSemesterStatus(status);
+        } catch (statusError) {
+          console.error("Error consultando el estado del semestre SPE:", statusError);
+          setSurveyorSpeSemesterStatus(null);
+        }
+      } else {
+        setSurveyorSpeSemesterStatus(null);
+      }
+      await loadSurveyorSpeImportHistory(selectedSemester);
+    } catch (loadError) {
+      console.error("Error cargando el resumen de encuestas SPE:", loadError);
+      setSurveyorSpeError(
+        loadError.message || "No se pudo cargar el resumen de encuestas SPE.",
+      );
+    } finally {
+      setSurveyorSpeLoading(false);
+    }
+  }, [loadSurveyorSpeImportHistory]);
+
   useEffect(() => {
     let mounted = true;
 
@@ -569,6 +636,19 @@ function UserDashboard() {
                   </>
                 )}
 
+                {!isAdmin && (isSupervisor || isSurveyor) && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "nueva-entrevista-spe" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("nueva-entrevista-spe")}
+                  >
+                    <Building2 size={18} />
+                    <span>Nueva entrevista SPE</span>
+                  </button>
+                )}
+
                 {isAdmin && (
                   <button
                     className={`dashboard-tab ${
@@ -581,11 +661,33 @@ function UserDashboard() {
                     <span>Cargar datos Sector Privado</span>
                   </button>
                 )}
+
+                {isAdmin && (
+                  <button
+                    className={`dashboard-tab ${
+                      activeTab === "spe-semesters" ? "active" : ""
+                    }`}
+                    type="button"
+                    onClick={() => setActiveTab("spe-semesters")}
+                  >
+                    <Building2 size={18} />
+                    <span>Control de semestres SPE</span>
+                  </button>
+                )}
               </div>
 
               {isAdmin && activeTab === "private-sector" && (
                 <PrivateSectorUpload />
               )}
+
+              {isAdmin && activeTab === "spe-semesters" && (
+                <PrivateSectorSurveySemesterAdmin />
+              )}
+
+              {(isAdmin || isSupervisor || isSurveyor)
+                && activeTab === "nueva-entrevista-spe" && (
+                  <PrivateSectorSurveyUpload />
+                )}
 
               {/* =========================
     SUPERVISOR SIN SEDE
@@ -879,10 +981,228 @@ function UserDashboard() {
 
               {/* MIS ENTREVISTAS */}
               {isSurveyor && hasBranch && activeTab === "entrevistas" && (
-                <>
-                  <ClosingStatus />
-                  <MyInterviews />
-                </>
+                <section className="surveyor-tracking">
+                  <div
+                    className="surveyor-data-tabs"
+                    role="tablist"
+                    aria-label="Seguimiento de entrevistas"
+                  >
+                    <button
+                      className={`dashboard-tab ${
+                        surveyorSection === "ica" ? "active" : ""
+                      }`}
+                      type="button"
+                      role="tab"
+                      aria-selected={surveyorSection === "ica"}
+                      onClick={() => setSurveyorSection("ica")}
+                    >
+                      ICA
+                    </button>
+                    <button
+                      className={`dashboard-tab ${
+                        surveyorSection === "spe" ? "active" : ""
+                      }`}
+                      type="button"
+                      role="tab"
+                      aria-selected={surveyorSection === "spe"}
+                      onClick={() => {
+                        setSurveyorSection("spe");
+                        if (!surveyorSpeResults) {
+                          loadSurveyorSpeResults();
+                        } else if (surveyorSpeSemester) {
+                          loadSurveyorSpeImportHistory(surveyorSpeSemester);
+                        }
+                      }}
+                    >
+                      SPE
+                    </button>
+                  </div>
+
+                  {surveyorSection === "ica" ? (
+                    <>
+                      <ClosingStatus />
+                      <MyInterviews />
+                    </>
+                  ) : (
+                    <section
+                      className="surveyor-spe-summary"
+                      aria-label="Resumen de encuestas SPE"
+                    >
+                      <div className="surveyor-spe-summary-heading">
+                        <div>
+                          <span className="dashboard-eyebrow">
+                            SECTOR PRIVADO EXPORTADOR
+                          </span>
+                          <h2>Seguimiento de encuestas SPE</h2>
+                          <p>
+                            Resumen agregado del semestre. No incluye respuestas individuales.
+                          </p>
+                        </div>
+                        {surveyorSpeResults?.semesters?.length > 0 && (
+                          <label className="surveyor-spe-semester">
+                            <span>SEMESTRE</span>
+                            <select
+                              value={surveyorSpeSemester}
+                              onChange={(event) => {
+                                loadSurveyorSpeResults(event.target.value);
+                              }}
+                              disabled={surveyorSpeLoading}
+                            >
+                              {surveyorSpeResults.semesters.map(({ semester }) => (
+                                <option key={semester} value={semester}>
+                                  {semester}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                      </div>
+
+                      {surveyorSpeError && (
+                        <div className="dashboard-error" role="alert">
+                          {surveyorSpeError}
+                          <button
+                            type="button"
+                            className="open-data-button"
+                            onClick={() => loadSurveyorSpeResults(surveyorSpeSemester)}
+                          >
+                            Reintentar
+                          </button>
+                        </div>
+                      )}
+
+                      {surveyorSpeLoading ? (
+                        <p className="dashboard-loading" role="status">
+                          Cargando resumen SPE...
+                        </p>
+                      ) : surveyorSpeResults ? (
+                        <>
+                          <div className="stats-grid">
+                            <StatCard
+                              title="ENCUESTAS DEL SEMESTRE"
+                              value={surveyorSpeResults.summary.surveyCount}
+                              variant="cyan"
+                            />
+                            <StatCard
+                              title="RESPUESTAS SPE"
+                              value={surveyorSpeResults.summary.answerCount}
+                              variant="green"
+                            />
+                            <StatCard
+                              title="SEMESTRE"
+                              value={surveyorSpeResults.semester || "Sin datos"}
+                              variant="purple"
+                            />
+                          </div>
+                          <p className="surveyor-spe-note">
+                            Estado de carga:{" "}
+                            {surveyorSpeSemesterStatus
+                              ? surveyorSpeSemesterStatus.status === "CLOSED"
+                                ? "Semestre cerrado; no se admiten nuevas cargas."
+                                : "Semestre abierto."
+                              : "Estado temporalmente no disponible."}
+                          </p>
+                          <p className="surveyor-spe-note">
+                            Resultados descriptivos; el total de respuestas puede incluir preguntas
+                            múltiples. No necesariamente representan a todas las empresas exportadoras.
+                          </p>
+                        </>
+                      ) : null}
+
+                      <section
+                        className="surveyor-spe-history"
+                        aria-labelledby="surveyor-spe-history-title"
+                      >
+                        <div className="surveyor-spe-history-heading">
+                          <div>
+                            <h3 id="surveyor-spe-history-title">
+                              Historial de encuestas SPE
+                            </h3>
+                            <p>
+                              Importaciones SPE registradas en el semestre.
+                            </p>
+                          </div>
+                          <span className="surveyor-spe-history-count">
+                            {surveyorSpeImportHistory.length}{" "}
+                            {surveyorSpeImportHistory.length === 1
+                              ? "archivo"
+                              : "archivos"}
+                          </span>
+                        </div>
+
+                        {surveyorSpeHistoryError && (
+                          <div className="dashboard-error" role="alert">
+                            {surveyorSpeHistoryError}
+                            <button
+                              type="button"
+                              className="open-data-button"
+                              onClick={() => loadSurveyorSpeImportHistory(surveyorSpeSemester)}
+                            >
+                              Reintentar
+                            </button>
+                          </div>
+                        )}
+
+                        {surveyorSpeHistoryLoading ? (
+                          <p className="dashboard-loading" role="status">
+                            Cargando historial de encuestas SPE...
+                          </p>
+                        ) : surveyorSpeImportHistory.length === 0 ? (
+                          <p className="surveyor-spe-history-empty">
+                            No hay archivos de encuestas SPE registrados para este semestre.
+                          </p>
+                        ) : (
+                          <div className="surveyor-spe-history-table-wrap">
+                            <table className="surveyor-spe-history-table">
+                              <thead>
+                                <tr>
+                                  <th>Archivo</th>
+                                  <th>Fecha</th>
+                                  <th>Semestre</th>
+                                  <th>Encuestas</th>
+                                  <th>Respuestas</th>
+                                  <th>Estado</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {surveyorSpeImportHistory.map((record) => (
+                                  <tr key={`${record.semester}-${record.fileName}-${record.createdAt}`}>
+                                    <td data-label="Archivo">{record.fileName}</td>
+                                    <td data-label="Fecha">
+                                      {record.createdAt
+                                        ? new Date(record.createdAt).toLocaleString("es-BO")
+                                        : "No disponible"}
+                                    </td>
+                                    <td data-label="Semestre">{record.semester}</td>
+                                    <td data-label="Encuestas">
+                                      {Number(record.surveyCount).toLocaleString("es-BO")}
+                                    </td>
+                                    <td data-label="Respuestas">
+                                      {Number(record.answerCount).toLocaleString("es-BO")}
+                                    </td>
+                                    <td data-label="Estado">
+                                      <span className="surveyor-spe-history-status">
+                                        {record.status}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </section>
+
+                      <button
+                        type="button"
+                        className="open-data-button surveyor-spe-action"
+                        onClick={() => setActiveTab("nueva-entrevista-spe")}
+                      >
+                        Nueva entrevista SPE
+                      </button>
+                    </section>
+                  )}
+                </section>
               )}
 
               {/* NUEVA ENTREVISTA */}
