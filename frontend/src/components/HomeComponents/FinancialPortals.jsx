@@ -14,7 +14,12 @@ function FinancialPortals() {
       </div>
 
       <div className="portals-grid">
-        <a href="https://www.bcb.gob.bo/" className="portal-card">
+        <a
+          href="https://www.bcb.gob.bo/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="portal-card"
+        >
           <div className="portal-icon">$</div>
           <div className="portal-info">
             <h3>Banco Central de Bolivia</h3>
