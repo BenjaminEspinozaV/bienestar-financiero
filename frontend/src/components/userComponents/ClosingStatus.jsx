@@ -5,7 +5,6 @@ import "./ClosingStatus.css";
 function ClosingStatus() {
   const [estado, setEstado] = useState(null);
   const [cargando, setCargando] = useState(true);
-  const [solicitando, setSolicitando] = useState(false);
   const [error, setError] = useState("");
 
   const obtenerEstado = async () => {
@@ -24,7 +23,9 @@ function ClosingStatus() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "No se pudo consultar el progreso.");
+        throw new Error(
+          data.message || "No se pudo consultar el progreso."
+        );
       }
 
       setEstado(data);
@@ -40,46 +41,6 @@ function ClosingStatus() {
     obtenerEstado();
   }, []);
 
-  const solicitarCierre = async () => {
-    if (
-      !window.confirm(
-        "¿Deseas solicitar al administrador el cierre del trimestre?"
-      )
-    ) {
-      return;
-    }
-
-    setSolicitando(true);
-    setError("");
-
-    try {
-      const token = localStorage.getItem("token");
-
-      const response = await fetch(
-        "http://localhost:3000/pulsoApi/ica/solicitar-cierre",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "No se pudo solicitar el cierre.");
-      }
-
-      await obtenerEstado();
-      window.alert(data.message);
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setSolicitando(false);
-    }
-  };
-
   if (cargando) {
     return (
       <section className="estado-cierre estado-cierre-loading">
@@ -94,6 +55,7 @@ function ClosingStatus() {
       <section className="estado-cierre estado-cierre-error">
         <h2>No se pudo cargar el progreso</h2>
         <p>{error}</p>
+
         <button type="button" onClick={obtenerEstado}>
           Reintentar
         </button>
@@ -183,7 +145,9 @@ function ClosingStatus() {
 
       <div className="estado-cierre-footer">
         <div className="estado-cierre-mensaje">
-          <span className={`estado-cierre-indicador ${claseEstado}`} />
+          <span
+            className={`estado-cierre-indicador ${claseEstado}`}
+          />
 
           <div>
             <strong>{tituloEstado}</strong>
@@ -195,19 +159,6 @@ function ClosingStatus() {
           <span className={`estado-cierre-badge ${claseEstado}`}>
             {estado.estadoCierre}
           </span>
-
-          {estado.estadoCierre !== "CERRADO" && (
-            <button
-              type="button"
-              className="btn-solicitar-cierre"
-              onClick={solicitarCierre}
-              disabled={!estado.puedeSolicitar || solicitando}
-            >
-              {solicitando
-                ? "Enviando solicitud..."
-                : "Solicitar cierre"}
-            </button>
-          )}
         </div>
       </div>
 

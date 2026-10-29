@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { FileSpreadsheet, ClipboardList, Upload, Download } from "lucide-react";
 import "./New_interview.css";
 
 function NuevaEntrevista() {
@@ -10,21 +11,21 @@ function NuevaEntrevista() {
   const [genero, setGenero] = useState("");
   const [comuna, setComuna] = useState("");
   const [comunas, setComunas] = useState([]);
-
+  const [modo, setModo] = useState("manual");
+  const [archivoExcel, setArchivoExcel] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
   useEffect(() => {
     async function cargarPreguntas() {
       try {
         const token = localStorage.getItem("token");
-
         const response = await fetch(
           "http://localhost:3000/pulsoApi/ica/questions",
           {
             headers: {
               Authorization: `Bearer ${token}`,
             },
-          },
+          }
         );
 
         if (!response.ok) {
@@ -32,7 +33,6 @@ function NuevaEntrevista() {
         }
 
         const data = await response.json();
-
         setPreguntas(data);
       } catch (error) {
         console.error(error);
@@ -44,18 +44,18 @@ function NuevaEntrevista() {
 
     cargarPreguntas();
   }, []);
+
   useEffect(() => {
     async function cargarComunas() {
       try {
         const token = localStorage.getItem("token");
-
         const response = await fetch(
           "http://localhost:3000/pulsoApi/communes",
           {
             headers: {
               Authorization: `Bearer ${token}`,
             },
-          },
+          }
         );
 
         if (!response.ok) {
@@ -63,7 +63,6 @@ function NuevaEntrevista() {
         }
 
         const data = await response.json();
-
         setComunas(data);
       } catch (error) {
         console.error("Error al cargar comunas:", error);
@@ -72,12 +71,34 @@ function NuevaEntrevista() {
 
     cargarComunas();
   }, []);
+
   function seleccionarRespuesta(preguntaId, respuesta) {
-    setRespuestas({
-      ...respuestas,
+    setRespuestas((previas) => ({
+      ...previas,
       [preguntaId]: respuesta,
-    });
+    }));
   }
+
+  const preguntasVisibles = preguntas.filter((pregunta) => {
+    if (pregunta.id >= 26 && pregunta.id <= 30) {
+      return respuestas[18] === "Sí";
+    }
+
+    return true;
+  });
+
+  const respondidas = preguntasVisibles.filter(
+    (pregunta) =>
+      respuestas[pregunta.id] !== undefined &&
+      respuestas[pregunta.id] !== null &&
+      respuestas[pregunta.id] !== ""
+  ).length;
+
+  const totalPreguntas = preguntasVisibles.length;
+  const progreso =
+    totalPreguntas > 0
+      ? Math.round((respondidas / totalPreguntas) * 100)
+      : 0;
 
   async function guardarEntrevista() {
     if (!edad || !genero || !comuna) {
@@ -86,8 +107,6 @@ function NuevaEntrevista() {
     }
 
     const preguntasObligatorias = preguntas.filter((pregunta) => {
-      // Las preguntas 26 a 30 solo son obligatorias
-      // si la persona tiene seguro de vida.
       if (pregunta.id >= 26 && pregunta.id <= 30) {
         return respuestas[18] === "Sí";
       }
@@ -97,7 +116,6 @@ function NuevaEntrevista() {
 
     const faltanRespuestas = preguntasObligatorias.some((pregunta) => {
       const respuesta = respuestas[pregunta.id];
-
       return respuesta === undefined || respuesta === null || respuesta === "";
     });
 
@@ -108,9 +126,7 @@ function NuevaEntrevista() {
 
     try {
       setGuardando(true);
-
       const token = localStorage.getItem("token");
-
       const response = await fetch(
         "http://localhost:3000/pulsoApi/ica/entrevista",
         {
@@ -125,7 +141,7 @@ function NuevaEntrevista() {
             comuna: Number(comuna),
             respuestas,
           }),
-        },
+        }
       );
 
       const data = await response.json();
@@ -135,7 +151,6 @@ function NuevaEntrevista() {
       }
 
       alert("Entrevista guardada correctamente.");
-
       setEdad("");
       setGenero("");
       setComuna("");
@@ -146,22 +161,79 @@ function NuevaEntrevista() {
       setGuardando(false);
     }
   }
-  const preguntasVisibles = preguntas.filter((pregunta) => {
-    if (pregunta.id >= 26 && pregunta.id <= 30) {
-      return respuestas[18] === "Sí";
+
+  async function importarExcel() {
+    if (!archivoExcel) {
+      alert("Selecciona un archivo Excel.");
+      return;
     }
 
-    return true;
-  });
+    const formData = new FormData();
+    formData.append("archivo", archivoExcel);
 
-  const respondidas = preguntasVisibles.filter(
-    (pregunta) => respuestas[pregunta.id] !== undefined,
-  ).length;
+    try {
+      setGuardando(true);
 
-  const totalPreguntas = preguntasVisibles.length;
+      const token = localStorage.getItem("token");
 
-  const progreso =
-    totalPreguntas > 0 ? Math.round((respondidas / totalPreguntas) * 100) : 0;
+      const response = await fetch(
+        "http://localhost:3000/pulsoApi/ica/importar-excel",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "No se pudo importar el Excel.");
+      }
+
+      alert(
+        `Importadas: ${data.importadas}\nErrores: ${data.errores.length}` +
+        (data.errores.length
+          ? "\n" + data.errores.map((e) => `Fila ${e.fila}: ${e.error}`).join("\n")
+          : "")
+      );
+
+      setArchivoExcel(null);
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  function descargarPlantilla() {
+    const link = document.createElement("a");
+    link.href = "/Plantillas/Plantilla_Encuesta_ICA.xlsx";
+    link.download = "Plantilla_Encuesta_ICA.xlsx";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  function seleccionarArchivo(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) {
+      setArchivoExcel(null);
+      return;
+    }
+
+    if (!file.name.toLowerCase().endsWith(".xlsx")) {
+      alert("Selecciona un archivo Excel con formato .xlsx");
+      event.target.value = "";
+      setArchivoExcel(null);
+      return;
+    }
+
+    setArchivoExcel(file);
+  }
 
   if (loading) {
     return (
@@ -187,169 +259,285 @@ function NuevaEntrevista() {
   }
 
   return (
-    <section className="nueva-entrevista">
-      <div className="entrevista-header">
-        <div>
-          <span className="dashboard-eyebrow">NUEVA ENTREVISTA</span>
+    <section className="ica-survey">
+      <header className="ica-survey-header">
+        <span className="ica-survey-eyebrow">NUEVA ENTREVISTA ICA</span>
+        <h1>Encuesta de Cultura Aseguradora</h1>
+        <p>
+          Registra las respuestas del entrevistado para generar posteriormente
+          su evaluación de cultura aseguradora.
+        </p>
+      </header>
 
-          <h2>Cuestionario ICA</h2>
+      <div className="ica-upload">
+        <div className="upload-tabs">
+          <button
+            type="button"
+            className={`tab-btn ${modo === "excel" ? "active" : ""}`}
+            onClick={() => setModo("excel")}
+          >
+            <FileSpreadsheet size={18} />
+            Cargar Excel
+          </button>
 
-          <p>
-            Registra las respuestas del entrevistado para generar posteriormente
-            su evaluación de cultura aseguradora.
-          </p>
+          <button
+            type="button"
+            className={`tab-btn ${modo === "manual" ? "active" : ""}`}
+            onClick={() => setModo("manual")}
+          >
+            <ClipboardList size={18} />
+            Carga Manual
+          </button>
         </div>
 
-        <div className="entrevista-counter">
-          <strong>{respondidas}</strong>
-          <span>/ {totalPreguntas}</span>
-          <small>respondidas</small>
-        </div>
-      </div>
-      <div className="progreso-entrevista">
-        <div className="progreso-info">
-          <span>Progreso de la entrevista</span>
-          <strong>{progreso}%</strong>
-        </div>
-
-        <div className="progreso-barra">
-          <div
-            className="progreso-barra-fill"
-            style={{ width: `${progreso}%` }}
-          ></div>
-        </div>
-      </div>
-      <div className="datos-entrevistado">
-        <h3>Datos del entrevistado</h3>
-        <p>Completa la información antes de comenzar el cuestionario.</p>
-
-        <div className="datos-entrevistado-grid">
-          <div className="campo-entrevistado">
-            <label htmlFor="edad">Edad</label>
-            <input
-              id="edad"
-              type="number"
-              min="1"
-              max="120"
-              placeholder="Ej. 25"
-              value={edad}
-              onChange={(e) => setEdad(e.target.value)}
-            />
-          </div>
-
-          <div className="campo-entrevistado">
-            <label htmlFor="genero">Género</label>
-            <select
-              id="genero"
-              value={genero}
-              onChange={(e) => setGenero(e.target.value)}
-            >
-              <option value="">Seleccionar género</option>
-              <option value="Masculino">Masculino</option>
-              <option value="Femenino">Femenino</option>
-            </select>
-          </div>
-
-          <div className="campo-entrevistado">
-            <label htmlFor="comuna">Comuna</label>
-
-            <select
-              id="comuna"
-              value={comuna}
-              onChange={(e) => setComuna(e.target.value)}
-            >
-              <option value="">Seleccionar comuna</option>
-
-              {comunas
-                .filter((item) => item.status?.toLowerCase() === "activo")
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-            </select>
-          </div>
-        </div>
-      </div>
-      <div className="preguntas-ica">
-        {preguntas.map((pregunta, index) => {
-          if (
-            pregunta.id >= 26 &&
-            pregunta.id <= 30 &&
-            respuestas[18] !== "Sí"
-          ) {
-            return null;
-          }
-
-          return (
-            <div
-              className={`pregunta-ica ${
-                respuestas[pregunta.id] ? "pregunta-respondida" : ""
-              }`}
-              key={pregunta.id}
-            >
-              <div className="pregunta-top">
-                <span className="numero-pregunta">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-
-                <span className="dimension-pregunta">{pregunta.dimension}</span>
-              </div>
-
-              <h3>{pregunta.question}</h3>
-
-              <div className="respuestas-ica">
-                {pregunta.answers.map((respuesta, respuestaIndex) => (
-                  <label
-                    className={`respuesta-ica ${
-                      respuestas[pregunta.id] === respuesta
-                        ? "respuesta-seleccionada"
-                        : ""
-                    }`}
-                    key={respuestaIndex}
-                  >
-                    <input
-                      type="radio"
-                      name={`pregunta-${pregunta.id}`}
-                      value={respuesta}
-                      checked={respuestas[pregunta.id] === respuesta}
-                      onChange={() =>
-                        seleccionarRespuesta(pregunta.id, respuesta)
-                      }
-                    />
-
-                    <span className="respuesta-radio"></span>
-
-                    <span className="respuesta-texto">{respuesta}</span>
-                  </label>
-                ))}
+        {modo === "excel" ? (
+          <section className="ica-excel-module">
+            <div className="ica-excel-heading">
+              <span className="ica-survey-card-icon" aria-hidden="true">
+                <FileSpreadsheet size={21} />
+              </span>
+              <div>
+                <h2>Cargar encuestas desde Excel</h2>
+                <p>Selecciona el archivo Excel con las respuestas de las entrevistas ICA.</p>
               </div>
             </div>
-          );
-        })}
-      </div>
-      <div className="entrevista-footer">
-        <div>
-          <span>Entrevista ICA</span>
-          <p>
-            {respondidas === totalPreguntas
-              ? "Todas las preguntas fueron respondidas."
-              : `Faltan ${
-                  totalPreguntas - respondidas
-                } preguntas por responder.`}
-          </p>
-        </div>
+            <div className="ica-excel-template">
+              <div className="ica-excel-template-copy">
+                <span className="ica-excel-template-icon" aria-hidden="true">
+                  <FileSpreadsheet size={21} />
+                </span>
 
-        <button
-          className="btn-guardar-entrevista"
-          type="button"
-          disabled={
-            respondidas !== totalPreguntas || totalPreguntas === 0 || guardando
-          }
-          onClick={guardarEntrevista}
-        >
-          {guardando ? "Guardando..." : "Guardar entrevista"}
-        </button>
+                <div>
+                  <h3>Plantilla oficial de encuesta</h3>
+                  <p>
+                    Incluye las 53 preguntas, opciones e instrucciones para completar el archivo.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="ica-excel-download"
+                onClick={descargarPlantilla}
+              >
+                <Download size={18} />
+                Descargar plantilla
+              </button>
+            </div>
+            <div className="ica-excel-field">
+              <label htmlFor="ica-excel-file">Archivo Excel</label>
+              <label
+                className={`ica-excel-picker ${archivoExcel ? "has-file" : ""}`}
+                htmlFor="ica-excel-file"
+              >
+                <input
+                  id="ica-excel-file"
+                  type="file"
+                  accept=".xlsx"
+                  onChange={seleccionarArchivo}
+                />
+                <span className="ica-excel-file-icon" aria-hidden="true">
+                  <Upload size={21} />
+                </span>
+                <span className="ica-excel-file-copy">
+                  <strong>
+                    {archivoExcel ? archivoExcel.name : "Selecciona el archivo Excel"}
+                  </strong>
+                  <small>
+                    {archivoExcel
+                      ? "Archivo seleccionado"
+                      : "Formato .xlsx · Haz clic para buscar en tu equipo"}
+                  </small>
+                </span>
+                <span className="ica-excel-file-action">
+                  {archivoExcel ? "Cambiar" : "Examinar"}
+                </span>
+              </label>
+            </div>
+
+            <div className="ica-excel-submit-row">
+              <div className="ica-excel-submit-copy">
+                <strong>¿Todo listo?</strong>
+                <span>
+                  {archivoExcel
+                    ? "El archivo está seleccionado."
+                    : "Selecciona un archivo para continuar."}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="ica-excel-submit"
+                disabled={!archivoExcel || guardando}
+                onClick={importarExcel}
+              >
+                <Upload size={17} />
+                {guardando ? "Importando..." : "Importar encuestas"}
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="nueva-entrevista">
+            <div className="entrevista-header">
+              <div>
+                <span className="dashboard-eyebrow">NUEVA ENTREVISTA</span>
+                <h2>Cuestionario ICA</h2>
+                <p>
+                  Registra las respuestas del entrevistado para generar
+                  posteriormente su evaluación de cultura aseguradora.
+                </p>
+              </div>
+
+              <div className="entrevista-counter">
+                <strong>{respondidas}</strong>
+                <span>/ {totalPreguntas}</span>
+                <small>respondidas</small>
+              </div>
+            </div>
+
+            <div className="progreso-entrevista">
+              <div className="progreso-info">
+                <span>Progreso de la entrevista</span>
+                <strong>{progreso}%</strong>
+              </div>
+              <div className="progreso-barra">
+                <div
+                  className="progreso-barra-fill"
+                  style={{ width: `${progreso}%` }}
+                ></div>
+              </div>
+            </div>
+
+            <div className="datos-entrevistado">
+              <h3>Datos del entrevistado</h3>
+              <p>Completa la información antes de comenzar el cuestionario.</p>
+
+              <div className="datos-entrevistado-grid">
+                <div className="campo-entrevistado">
+                  <label htmlFor="edad">Edad</label>
+                  <input
+                    id="edad"
+                    type="number"
+                    min="1"
+                    max="120"
+                    placeholder="Ej. 25"
+                    value={edad}
+                    onChange={(event) => setEdad(event.target.value)}
+                  />
+                </div>
+
+                <div className="campo-entrevistado">
+                  <label htmlFor="genero">Género</label>
+                  <select
+                    id="genero"
+                    value={genero}
+                    onChange={(event) => setGenero(event.target.value)}
+                  >
+                    <option value="">Seleccionar género</option>
+                    <option value="Masculino">Masculino</option>
+                    <option value="Femenino">Femenino</option>
+                  </select>
+                </div>
+
+                <div className="campo-entrevistado">
+                  <label htmlFor="comuna">Comuna</label>
+                  <select
+                    id="comuna"
+                    value={comuna}
+                    onChange={(event) => setComuna(event.target.value)}
+                  >
+                    <option value="">Seleccionar comuna</option>
+                    {comunas
+                      .filter((item) => item.status?.toLowerCase() === "activo")
+                      .map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className="preguntas-ica">
+              {preguntas.map((pregunta, index) => {
+                if (
+                  pregunta.id >= 26 &&
+                  pregunta.id <= 30 &&
+                  respuestas[18] !== "Sí"
+                ) {
+                  return null;
+                }
+
+                return (
+                  <div
+                    className={`pregunta-ica ${respuestas[pregunta.id] ? "pregunta-respondida" : ""
+                      }`}
+                    key={pregunta.id}
+                  >
+                    <div className="pregunta-top">
+                      <span className="numero-pregunta">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="dimension-pregunta">
+                        {pregunta.dimension}
+                      </span>
+                    </div>
+
+                    <h3>{pregunta.question}</h3>
+
+                    <div className="respuestas-ica">
+                      {pregunta.answers.map((respuesta, respuestaIndex) => (
+                        <label
+                          className={`respuesta-ica ${respuestas[pregunta.id] === respuesta
+                            ? "respuesta-seleccionada"
+                            : ""
+                            }`}
+                          key={respuestaIndex}
+                        >
+                          <input
+                            type="radio"
+                            name={`pregunta-${pregunta.id}`}
+                            value={respuesta}
+                            checked={respuestas[pregunta.id] === respuesta}
+                            onChange={() =>
+                              seleccionarRespuesta(pregunta.id, respuesta)
+                            }
+                          />
+                          <span className="respuesta-radio"></span>
+                          <span className="respuesta-texto">{respuesta}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="entrevista-footer">
+              <div>
+                <span>Entrevista ICA</span>
+                <p>
+                  {respondidas === totalPreguntas
+                    ? "Todas las preguntas fueron respondidas."
+                    : `Faltan ${totalPreguntas - respondidas} preguntas por responder.`}
+                </p>
+              </div>
+
+              <button
+                className="btn-guardar-entrevista"
+                type="button"
+                disabled={
+                  respondidas !== totalPreguntas ||
+                  totalPreguntas === 0 ||
+                  guardando
+                }
+                onClick={guardarEntrevista}
+              >
+                {guardando ? "Guardando..." : "Guardar entrevista"}
+              </button>
+            </div>
+          </section>
+        )}
       </div>
     </section>
   );

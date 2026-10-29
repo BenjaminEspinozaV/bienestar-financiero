@@ -1,17 +1,7 @@
 const db = require("../config/db");
 
 
-/*
- * =========================================
- * OBTENER TODAS LAS SEDES
- *
- * La asignación del supervisor se obtiene
- * desde users.branchId.
- * =========================================
- */
-
 async function getAllBranches() {
-
     const [rows] = await db.query(`
         SELECT
             b.id,
@@ -28,9 +18,17 @@ async function getAllBranches() {
 
         FROM branch b
 
+        LEFT JOIN (
+            SELECT
+                branchId,
+                MIN(id) AS supervisorId
+            FROM users
+            WHERE role = 'SUPERVISOR'
+            GROUP BY branchId
+        ) su ON su.branchId = b.id
+
         LEFT JOIN users u
-            ON u.branchId = b.id
-           AND u.role = 'SUPERVISOR'
+            ON u.id = su.supervisorId
 
         ORDER BY b.id DESC
     `);
@@ -39,14 +37,7 @@ async function getAllBranches() {
 }
 
 
-/*
- * =========================================
- * OBTENER SEDE
- * =========================================
- */
-
 async function getBranchById(id) {
-
     const [rows] = await db.query(`
         SELECT
             b.id,
@@ -63,12 +54,19 @@ async function getBranchById(id) {
 
         FROM branch b
 
+        LEFT JOIN (
+            SELECT
+                branchId,
+                MIN(id) AS supervisorId
+            FROM users
+            WHERE role = 'SUPERVISOR'
+            GROUP BY branchId
+        ) su ON su.branchId = b.id
+
         LEFT JOIN users u
-            ON u.branchId = b.id
-           AND u.role = 'SUPERVISOR'
+            ON u.id = su.supervisorId
 
         WHERE b.id = ?
-
         LIMIT 1
     `, [id]);
 
@@ -76,13 +74,6 @@ async function getBranchById(id) {
 }
 
 
-/*
- * =========================================
- * CREAR SEDE
- *
- * managedBy ya no se utiliza.
- * =========================================
- */
 
 async function createBranch(
     name,
@@ -107,12 +98,6 @@ async function createBranch(
     return result.insertId;
 }
 
-
-/*
- * =========================================
- * ACTUALIZAR SEDE
- * =========================================
- */
 
 async function updateBranch(
     id,
@@ -139,12 +124,6 @@ async function updateBranch(
     return result.affectedRows;
 }
 
-
-/*
- * =========================================
- * ELIMINAR
- * =========================================
- */
 
 async function deleteBranch(id) {
 

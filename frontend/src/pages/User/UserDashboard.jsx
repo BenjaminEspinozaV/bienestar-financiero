@@ -76,6 +76,7 @@ function UserDashboard() {
   const isSupervisor = role === "SUPERVISOR";
   const isSurveyor = role === "SURVEYOR";
   const hasBranch = Boolean(currentUser?.branchId);
+  const esSedeICA = Number(currentUser?.branchId) === 1;
   const [activeTab, setActiveTab] = useState("inicio");
   const loadSurveyorSpeImportHistory = useCallback(async (semester) => {
     if (!semester) {
@@ -290,12 +291,6 @@ function UserDashboard() {
   const handleAdminDataChange = () => {
     setRefreshData((previous) => previous + 1);
   };
-
-  /*
-   * =========================================
-   * CARGAR ENCUESTADORES
-   * =========================================
-   */
   useEffect(() => {
     if (!isSupervisor || !hasBranch) {
       setSurveyors([]);
@@ -314,17 +309,6 @@ function UserDashboard() {
     loadSurveyors();
   }, [isSupervisor, hasBranch, refreshData]);
 
-  /*
-   * =========================================
-   * CARGAR EVENTOS
-   * =========================================
-   *
-   * ADMIN:
-   *     sí
-   *
-   * SUPERVISOR:
-   *     solo si tiene sede
-   */
   useEffect(() => {
     const canLoadEvents = isAdmin || (isSupervisor && hasBranch);
 
@@ -349,11 +333,61 @@ function UserDashboard() {
     loadEvents();
   }, [isAdmin, isSupervisor, hasBranch]);
 
-  /*
-   * =========================================
-   * CREAR EVENTO
-   * =========================================
-   */
+  useEffect(() => {
+    if (!currentUser || !isSurveyor || !hasBranch) return;
+
+    setSurveyorSection(esSedeICA ? "ica" : "spe");
+  }, [currentUser, isSurveyor, hasBranch, esSedeICA]);
+
+  useEffect(() => {
+    if (
+      !currentUser ||
+      !isSurveyor ||
+      !hasBranch ||
+      esSedeICA ||
+      activeTab !== "entrevistas" ||
+      surveyorSection !== "spe"
+    ) {
+      return;
+    }
+
+    if (!surveyorSpeResults) {
+      loadSurveyorSpeResults();
+    }
+  }, [
+    currentUser,
+    isSurveyor,
+    hasBranch,
+    esSedeICA,
+    activeTab,
+    surveyorSection,
+    surveyorSpeResults,
+    loadSurveyorSpeResults,
+  ]);
+  useEffect(() => {
+    if (
+      !currentUser ||
+      !isSurveyor ||
+      !hasBranch ||
+      activeTab !== "entrevistas" ||
+      surveyorSection !== "spe" ||
+      !surveyorSpeResults ||
+      !surveyorSpeSemester
+    ) {
+      return;
+    }
+
+    loadSurveyorSpeImportHistory(surveyorSpeSemester);
+  }, [
+    currentUser,
+    isSurveyor,
+    hasBranch,
+    activeTab,
+    surveyorSection,
+    surveyorSpeResults,
+    surveyorSpeSemester,
+    loadSurveyorSpeImportHistory,
+  ]);
   const handleEventCreated = async (eventData) => {
     try {
       const newEvent = await createEvent(eventData);
@@ -364,12 +398,6 @@ function UserDashboard() {
       alert(error.message);
     }
   };
-
-  /*
-   * =========================================
-   * ELIMINAR EVENTO
-   * =========================================
-   */
   const handleEventDelete = async (id) => {
     const confirmed = window.confirm("¿Estás seguro de eliminar este evento?");
 
@@ -573,9 +601,8 @@ function UserDashboard() {
               <div className="dashboard-tabs">
                 {isAdmin && (
                   <button
-                    className={`dashboard-tab ${
-                      activeTab === "supervisores" ? "active" : ""
-                    }`}
+                    className={`dashboard-tab ${activeTab === "supervisores" ? "active" : ""
+                      }`}
                     type="button"
                     onClick={() => setActiveTab("supervisores")}
                   >
@@ -586,9 +613,8 @@ function UserDashboard() {
 
                 {(isAdmin || (isSupervisor && hasBranch)) && (
                   <button
-                    className={`dashboard-tab ${
-                      activeTab === "eventos" ? "active" : ""
-                    }`}
+                    className={`dashboard-tab ${activeTab === "eventos" ? "active" : ""
+                      }`}
                     type="button"
                     onClick={() => setActiveTab("eventos")}
                   >
@@ -597,11 +623,11 @@ function UserDashboard() {
                   </button>
                 )}
 
-                {(isAdmin || (isSupervisor && hasBranch)) && (
+
+                {(isAdmin || (isSupervisor && esSedeICA)) && (
                   <button
-                    className={`dashboard-tab ${
-                      activeTab === "ica" ? "active" : ""
-                    }`}
+                    className={`dashboard-tab ${activeTab === "ica" ? "active" : ""
+                      }`}
                     type="button"
                     onClick={() => setActiveTab("ica")}
                   >
@@ -610,12 +636,14 @@ function UserDashboard() {
                   </button>
                 )}
 
+
+
+
                 {isSurveyor && hasBranch && (
                   <>
                     <button
-                      className={`dashboard-tab ${
-                        activeTab === "entrevistas" ? "active" : ""
-                      }`}
+                      className={`dashboard-tab ${activeTab === "entrevistas" ? "active" : ""
+                        }`}
                       type="button"
                       onClick={() => setActiveTab("entrevistas")}
                     >
@@ -623,24 +651,26 @@ function UserDashboard() {
                       <span>Mis entrevistas</span>
                     </button>
 
-                    <button
-                      className={`dashboard-tab ${
-                        activeTab === "nueva-entrevista" ? "active" : ""
-                      }`}
-                      type="button"
-                      onClick={() => setActiveTab("nueva-entrevista")}
-                    >
-                      <Plus size={18} />
-                      <span>Nueva entrevista</span>
-                    </button>
+                    {esSedeICA && (
+                      <button
+                        className={`dashboard-tab ${activeTab === "nueva-entrevista" ? "active" : ""
+                          }`}
+                        type="button"
+                        onClick={() => setActiveTab("nueva-entrevista")}
+                      >
+                        <Plus size={18} />
+                        <span>Nueva entrevista ICA</span>
+                      </button>
+                    )}
                   </>
                 )}
 
+
+
                 {!isAdmin && (isSupervisor || isSurveyor) && (
                   <button
-                    className={`dashboard-tab ${
-                      activeTab === "nueva-entrevista-spe" ? "active" : ""
-                    }`}
+                    className={`dashboard-tab ${activeTab === "nueva-entrevista-spe" ? "active" : ""
+                      }`}
                     type="button"
                     onClick={() => setActiveTab("nueva-entrevista-spe")}
                   >
@@ -651,9 +681,8 @@ function UserDashboard() {
 
                 {isAdmin && (
                   <button
-                    className={`dashboard-tab ${
-                      activeTab === "private-sector" ? "active" : ""
-                    }`}
+                    className={`dashboard-tab ${activeTab === "private-sector" ? "active" : ""
+                      }`}
                     type="button"
                     onClick={() => setActiveTab("private-sector")}
                   >
@@ -664,9 +693,8 @@ function UserDashboard() {
 
                 {isAdmin && (
                   <button
-                    className={`dashboard-tab ${
-                      activeTab === "spe-semesters" ? "active" : ""
-                    }`}
+                    className={`dashboard-tab ${activeTab === "spe-semesters" ? "active" : ""
+                      }`}
                     type="button"
                     onClick={() => setActiveTab("spe-semesters")}
                   >
@@ -901,26 +929,23 @@ function UserDashboard() {
                               <td>{surveyor.email}</td>
 
                               <td>
-                                {surveyor.branchName ||
-                                  currentUser.branchName ||
-                                  "Sin sede"}
+                                {surveyor.branchName || "Sin sede"}
                               </td>
 
                               <td>
                                 {surveyor.creationDate
                                   ? new Date(
-                                      surveyor.creationDate,
-                                    ).toLocaleDateString("es-BO")
+                                    surveyor.creationDate,
+                                  ).toLocaleDateString("es-BO")
                                   : "—"}
                               </td>
 
                               <td>
                                 <span
-                                  className={`status-badge ${
-                                    isActiveStatus(surveyor.status)
-                                      ? "status-active"
-                                      : "status-inactive"
-                                  }`}
+                                  className={`status-badge ${isActiveStatus(surveyor.status)
+                                    ? "status-active"
+                                    : "status-inactive"
+                                    }`}
                                 >
                                   {isActiveStatus(surveyor.status)
                                     ? "Activo"
@@ -975,11 +1000,6 @@ function UserDashboard() {
                   </section>
                 )}
 
-              {/* =================================
-    SURVEYOR
-================================= */}
-
-              {/* MIS ENTREVISTAS */}
               {isSurveyor && hasBranch && activeTab === "entrevistas" && (
                 <section className="surveyor-tracking">
                   <div
@@ -987,43 +1007,38 @@ function UserDashboard() {
                     role="tablist"
                     aria-label="Seguimiento de entrevistas"
                   >
+                    {esSedeICA && (
+                      <button
+                        className={`dashboard-tab ${surveyorSection === "ica" ? "active" : ""
+                          }`}
+                        type="button"
+                        role="tab"
+                        aria-selected={surveyorSection === "ica"}
+                        onClick={() => setSurveyorSection("ica")}
+                      >
+                        ICA
+                      </button>
+                    )}
+
                     <button
-                      className={`dashboard-tab ${
-                        surveyorSection === "ica" ? "active" : ""
-                      }`}
-                      type="button"
-                      role="tab"
-                      aria-selected={surveyorSection === "ica"}
-                      onClick={() => setSurveyorSection("ica")}
-                    >
-                      ICA
-                    </button>
-                    <button
-                      className={`dashboard-tab ${
-                        surveyorSection === "spe" ? "active" : ""
-                      }`}
+                      className={`dashboard-tab ${surveyorSection === "spe" ? "active" : ""
+                        }`}
                       type="button"
                       role="tab"
                       aria-selected={surveyorSection === "spe"}
-                      onClick={() => {
-                        setSurveyorSection("spe");
-                        if (!surveyorSpeResults) {
-                          loadSurveyorSpeResults();
-                        } else if (surveyorSpeSemester) {
-                          loadSurveyorSpeImportHistory(surveyorSpeSemester);
-                        }
-                      }}
+                      onClick={() => setSurveyorSection("spe")}
                     >
                       SPE
                     </button>
                   </div>
 
-                  {surveyorSection === "ica" ? (
+                  {esSedeICA && surveyorSection === "ica" ? (
                     <>
                       <ClosingStatus />
                       <MyInterviews />
                     </>
                   ) : (
+
                     <section
                       className="surveyor-spe-summary"
                       aria-label="Resumen de encuestas SPE"
@@ -1033,14 +1048,18 @@ function UserDashboard() {
                           <span className="dashboard-eyebrow">
                             SECTOR PRIVADO EXPORTADOR
                           </span>
+
                           <h2>Seguimiento de encuestas SPE</h2>
+
                           <p>
                             Resumen agregado del semestre. No incluye respuestas individuales.
                           </p>
                         </div>
+
                         {surveyorSpeResults?.semesters?.length > 0 && (
                           <label className="surveyor-spe-semester">
                             <span>SEMESTRE</span>
+
                             <select
                               value={surveyorSpeSemester}
                               onChange={(event) => {
@@ -1057,14 +1076,16 @@ function UserDashboard() {
                           </label>
                         )}
                       </div>
-
                       {surveyorSpeError && (
                         <div className="dashboard-error" role="alert">
                           {surveyorSpeError}
+
                           <button
                             type="button"
                             className="open-data-button"
-                            onClick={() => loadSurveyorSpeResults(surveyorSpeSemester)}
+                            onClick={() =>
+                              loadSurveyorSpeResults(surveyorSpeSemester)
+                            }
                           >
                             Reintentar
                           </button>
@@ -1083,17 +1104,20 @@ function UserDashboard() {
                               value={surveyorSpeResults.summary.surveyCount}
                               variant="cyan"
                             />
+
                             <StatCard
                               title="RESPUESTAS SPE"
                               value={surveyorSpeResults.summary.answerCount}
                               variant="green"
                             />
+
                             <StatCard
                               title="SEMESTRE"
                               value={surveyorSpeResults.semester || "Sin datos"}
                               variant="purple"
                             />
                           </div>
+
                           <p className="surveyor-spe-note">
                             Estado de carga:{" "}
                             {surveyorSpeSemesterStatus
@@ -1102,13 +1126,16 @@ function UserDashboard() {
                                 : "Semestre abierto."
                               : "Estado temporalmente no disponible."}
                           </p>
+
                           <p className="surveyor-spe-note">
-                            Resultados descriptivos; el total de respuestas puede incluir preguntas
-                            múltiples. No necesariamente representan a todas las empresas exportadoras.
+                            Resultados descriptivos; el total de respuestas puede incluir
+                            preguntas múltiples. No necesariamente representan a todas las
+                            empresas exportadoras.
                           </p>
                         </>
                       ) : null}
 
+                      {/* HISTORIAL DE IMPORTACIONES SPE */}
                       <section
                         className="surveyor-spe-history"
                         aria-labelledby="surveyor-spe-history-title"
@@ -1118,10 +1145,12 @@ function UserDashboard() {
                             <h3 id="surveyor-spe-history-title">
                               Historial de encuestas SPE
                             </h3>
+
                             <p>
                               Importaciones SPE registradas en el semestre.
                             </p>
                           </div>
+
                           <span className="surveyor-spe-history-count">
                             {surveyorSpeImportHistory.length}{" "}
                             {surveyorSpeImportHistory.length === 1
@@ -1130,19 +1159,24 @@ function UserDashboard() {
                           </span>
                         </div>
 
+                        {/* ERROR AL CARGAR HISTORIAL */}
                         {surveyorSpeHistoryError && (
                           <div className="dashboard-error" role="alert">
                             {surveyorSpeHistoryError}
+
                             <button
                               type="button"
                               className="open-data-button"
-                              onClick={() => loadSurveyorSpeImportHistory(surveyorSpeSemester)}
+                              onClick={() =>
+                                loadSurveyorSpeImportHistory(surveyorSpeSemester)
+                              }
                             >
                               Reintentar
                             </button>
                           </div>
                         )}
 
+                        {/* TABLA DEL HISTORIAL */}
                         {surveyorSpeHistoryLoading ? (
                           <p className="dashboard-loading" role="status">
                             Cargando historial de encuestas SPE...
@@ -1164,22 +1198,34 @@ function UserDashboard() {
                                   <th>Estado</th>
                                 </tr>
                               </thead>
+
                               <tbody>
                                 {surveyorSpeImportHistory.map((record) => (
-                                  <tr key={`${record.semester}-${record.fileName}-${record.createdAt}`}>
-                                    <td data-label="Archivo">{record.fileName}</td>
+                                  <tr
+                                    key={`${record.semester}-${record.fileName}-${record.createdAt}`}
+                                  >
+                                    <td data-label="Archivo">
+                                      {record.fileName}
+                                    </td>
+
                                     <td data-label="Fecha">
                                       {record.createdAt
                                         ? new Date(record.createdAt).toLocaleString("es-BO")
                                         : "No disponible"}
                                     </td>
-                                    <td data-label="Semestre">{record.semester}</td>
+
+                                    <td data-label="Semestre">
+                                      {record.semester}
+                                    </td>
+
                                     <td data-label="Encuestas">
                                       {Number(record.surveyCount).toLocaleString("es-BO")}
                                     </td>
+
                                     <td data-label="Respuestas">
                                       {Number(record.answerCount).toLocaleString("es-BO")}
                                     </td>
+
                                     <td data-label="Estado">
                                       <span className="surveyor-spe-history-status">
                                         {record.status}
@@ -1205,7 +1251,8 @@ function UserDashboard() {
                 </section>
               )}
 
-              {/* NUEVA ENTREVISTA */}
+
+
               {isSurveyor && hasBranch && activeTab === "nueva-entrevista" && (
                 <New_interview />
               )}
