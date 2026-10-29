@@ -1,154 +1,483 @@
-import { useEffect, useState } from "react";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import "./ClosingRequests.css";
 
 const API = "http://localhost:3000/pulsoApi/ica";
 
-export default function ClosingRequests() {
-  const [solicitudes, setSolicitudes] = useState([]);
-  const [cargando, setCargando] = useState(true);
-  const [procesando, setProcesando] = useState(false);
-  const [mensaje, setMensaje] = useState("");
+function formatDate(value) {
+  return value
+    ? new Date(value).toLocaleString("es-BO")
+    : "No disponible";
+}
 
-  const cargarSolicitudes = async () => {
-    try {
-      setCargando(true);
+function getCurrentQuarter() {
+  const now = new Date();
+  const quarter = Math.floor(now.getMonth() / 3) + 1;
 
-      const token = localStorage.getItem("token");
+  return `${now.getFullYear()}-Q${quarter}`;
+}
 
-      const respuesta = await fetch(`${API}/solicitudes-cierre`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+function getToken() {
+  return localStorage.getItem("token");
+}
 
-      const datos = await respuesta.json();
+async function requestICA(url, options = {}) {
+  const token = getToken();
 
-      if (!respuesta.ok) {
-        throw new Error(
-          datos.message || "No se pudieron cargar las solicitudes.",
-        );
-      }
+  const response = await fetch(`${API}${url}`, {
+    ...options,
+    headers: {
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      Authorization: `Bearer ${token}`,
+      ...options.headers,
+    },
+  });
 
-      setSolicitudes(datos.solicitudes || []);
-      setMensaje("");
-    } catch (error) {
-      setMensaje(error.message);
-    } finally {
-      setCargando(false);
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "No se pudo completar la operación."
+    );
+  }
+
+  return data;
+}
+
+function ClosingRequests() {
+  const [selectedQuarter, setSelectedQuarter] = useState(
+    getCurrentQuarter()
+  );
+  const [quarters, setQuarters] = useState([]);
+  const [state, setState] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const loadRequestId = useRef(0);
+  const [history, setHistory] = useState([]);
+  const loadQuarter = useCallback(async (quarter) => {
+    const requestId = ++loadRequestId.current;
+
+    if (!/^\d{4}-Q[1-4]$/.test(quarter)) {
+      setState(null);
+      setLoading(false);
+      setError("Ingresa un trimestre válido, por ejemplo 2026-Q4.");
+      return;
     }
-  };
 
-  useEffect(() => {
-    cargarSolicitudes();
+    setSelectedQuarter(quarter);
+    setLoading(true);
+    setError("");
+    setSuccess("");
+
+
+    try {
+      const [data, auditData] = await Promise.all([
+        requestICA(
+          `/admin/estado-cierre?quarter=${encodeURIComponent(quarter)}`
+        ),
+        requestICA(
+          `/historial-cierre?quarter=${encodeURIComponent(quarter)}`
+        )
+      ]);
+
+      if (requestId !== loadRequestId.current) return;
+
+      const quarterState = data.state || data;
+
+      setState(quarterState);
+      setHistory(auditData.history || []);
+
+      setQuarters((current) => {
+        if (current.includes(quarter)) return current;
+        return [quarter, ...current].sort().reverse();
+      });
+    } catch (loadError) {
+      if (requestId !== loadRequestId.current) return;
+
+      console.error("Error consultando el cierre ICA:", loadError);
+      setError(loadError.message);
+      setState(null);
+      setHistory([]);
+    } finally {
+      if (requestId === loadRequestId.current) {
+        setLoading(false);
+      }
+    }
+
   }, []);
 
-  const resolverSolicitud = async (decision) => {
-    const confirmacion = window.confirm(
-      decision === "APROBAR"
-        ? "¿Confirmas el cierre del trimestre? Ya no se podrán registrar nuevas entrevistas en tu sede."
-        : "¿Rechazas la solicitud? Los encuestadores podrán continuar trabajando.",
+  useEffect(() => {
+    loadQuarter(getCurrentQuarter());
+  }, [loadQuarter]);
+
+  async function handleClose() {
+    if (!state || state.status === "CLOSED" || saving) return;
+
+    const quarter = selectedQuarter;
+
+    const confirmed = window.confirm(
+      `¿Confirmas cerrar el trimestre ${quarter}?\n\n` +
+      `Entrevistas registradas: ${state.totalInterviews ?? 0}\n\n` +
+      "Después del cierre no se podrán registrar nuevas entrevistas " +
+      "ICA en tu sede hasta que se reabra el trimestre."
     );
 
-    if (!confirmacion) return;
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
 
     try {
-      setProcesando(true);
-      setMensaje("");
-
-      const token = localStorage.getItem("token");
-
-      const respuesta = await fetch(`${API}/resolver-cierre`, {
+      const result = await requestICA("/cerrar-trimestre", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ decision }),
+        body: JSON.stringify({ quarter }),
       });
 
-      const datos = await respuesta.json();
+      setSuccess(result.message || "Trimestre cerrado correctamente.");
 
-      if (!respuesta.ok) {
-        throw new Error(datos.message || "No se pudo resolver la solicitud.");
-      }
-
-      setMensaje(datos.message);
-      await cargarSolicitudes();
-    } catch (error) {
-      setMensaje(error.message);
+      await loadQuarter(quarter);
+    } catch (actionError) {
+      console.error("Error cerrando trimestre ICA:", actionError);
+      setError(actionError.message || "No se pudo cerrar el trimestre.");
     } finally {
-      setProcesando(false);
+      setSaving(false);
     }
-  };
+  }
+
+  async function handleReopen() {
+    if (!state || state.status !== "CLOSED" || saving) return;
+
+    const quarter = selectedQuarter;
+
+    const justification = window.prompt(
+      `Ingresa la justificación para reabrir ${quarter}:`
+    );
+
+    if (justification === null) return;
+
+    if (!justification.trim()) {
+      setError("La justificación para reabrir el trimestre es obligatoria.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `¿Confirmas reabrir ${quarter}?\n\n` +
+      "Se permitirá nuevamente el registro de entrevistas ICA " +
+      "en tu sede."
+    );
+
+    if (!confirmed) return;
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const result = await requestICA("/reabrir-trimestre", {
+        method: "POST",
+        body: JSON.stringify({
+          quarter,
+          justification: justification.trim(),
+        }),
+      });
+
+      setSuccess(result.message || "Trimestre reabierto correctamente.");
+
+      await loadQuarter(quarter);
+    } catch (actionError) {
+      console.error("Error reabriendo trimestre ICA:", actionError);
+      setError(
+        actionError.message || "No se pudo reabrir el trimestre."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const isClosed =
+    state?.status === "CLOSED" ||
+    state?.estadoCierre === "CERRADO";
+
+  const hasRecords =
+    state &&
+    state.status !== "SIN_RECORDS" &&
+    state.estadoCierre !== "SIN_REGISTROS";
+
+  const totalInterviews =
+    state?.totalInterviews ?? state?.totalEntrevistas ?? 0;
+
+  const goal = state?.surveyGoal ?? state?.meta ?? 0;
+
+  const closedAt = state?.closedAt ?? state?.fechaCierre ?? null;
+
+  const closedByName =
+    state?.closedByName ?? state?.cerradoPor ?? null;
 
   return (
-    <section className="solicitudes-cierre">
-      <div className="solicitudes-cierre-cabecera">
-        <div>
-          <h2>Solicitudes de cierre trimestral</h2>
-          <p>Solicitudes pendientes de tu sede.</p>
-        </div>
+    <section className="ica-quarter-admin">
+      <header className="ica-quarter-admin-heading">
+        <span className="dashboard-eyebrow">
+          ADMINISTRACIÓN ICA
+        </span>
 
+        <h1>Control de cierres trimestrales</h1>
+
+        <p>
+          Consulta las entrevistas registradas y administra la
+          disponibilidad de cada trimestre ICA para tu sede.
+        </p>
+      </header>
+
+      <label className="ica-quarter-admin-picker">
+        <span>TRIMESTRE</span>
+
+        <input
+          list="ica-quarter-options"
+          value={selectedQuarter}
+          onChange={(event) => {
+            const quarter = event.target.value
+              .trim()
+              .toUpperCase();
+
+            setSelectedQuarter(quarter);
+            setError("");
+            setSuccess("");
+
+            if (/^\d{4}-Q[1-4]$/.test(quarter)) {
+              loadQuarter(quarter);
+            } else {
+              loadRequestId.current += 1;
+              setState(null);
+              setLoading(false);
+            }
+          }}
+          placeholder="Selecciona o ingresa 2026-Q4"
+          aria-label="Selecciona o ingresa un trimestre ICA"
+        />
+
+        <datalist id="ica-quarter-options">
+          {quarters.map((quarter) => (
+            <option key={quarter} value={quarter} />
+          ))}
+        </datalist>
+      </label>
+
+      <div className="ica-quarter-admin-toolbar">
         <button
           type="button"
-          onClick={cargarSolicitudes}
-          disabled={cargando || procesando}
+          className="ica-quarter-refresh"
+          onClick={() => loadQuarter(selectedQuarter)}
+          disabled={loading || saving}
         >
-          Actualizar
+          {loading ? "Consultando..." : "Actualizar estado"}
         </button>
       </div>
 
-      {mensaje ? (
-        <p className="solicitudes-cierre-mensaje">{mensaje}</p>
-      ) : cargando ? (
-        <p>Cargando solicitudes...</p>
-      ) : solicitudes.length === 0 ? (
-        <p>No hay solicitudes de cierre pendientes para tu sede.</p>
+      {error && (
+        <div
+          className="ica-quarter-message error"
+          role="alert"
+        >
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div
+          className="ica-quarter-message success"
+          role="status"
+        >
+          {success}
+        </div>
+      )}
+
+      {loading ? (
+        <p className="dashboard-loading" role="status">
+          Cargando estado del trimestre...
+        </p>
+      ) : state ? (
+        <>
+          <section className="ica-quarter-state-card">
+            <div className="ica-quarter-state-heading">
+              <div>
+                <span className="dashboard-eyebrow">
+                  ESTADO DEL TRIMESTRE
+                </span>
+
+                <h2>{selectedQuarter}</h2>
+              </div>
+
+              <span
+                className={
+                  `ica-quarter-status ${isClosed ? "closed" : "open"
+                  }`
+                }
+              >
+                {isClosed ? "Cerrado" : "Abierto"}
+              </span>
+            </div>
+
+            {!hasRecords && (
+              <p className="ica-quarter-empty">
+                No hay datos ICA registrados para este
+                trimestre en tu sede.
+              </p>
+            )}
+
+            <div className="ica-quarter-metrics">
+              <article>
+                <span>ENTREVISTAS REGISTRADAS</span>
+                <strong>{totalInterviews}</strong>
+              </article>
+
+              <article>
+                <span>META DE ENTREVISTAS</span>
+                <strong>{goal}</strong>
+              </article>
+
+              <article>
+                <span>AVANCE</span>
+                <strong>
+                  {goal > 0
+                    ? `${Math.min(
+                      100,
+                      Math.round(
+                        (totalInterviews / goal) * 100
+                      )
+                    )}%`
+                    : "0%"}
+                </strong>
+              </article>
+            </div>
+
+            <div
+              className="ica-quarter-progress"
+              role="progressbar"
+              aria-valuenow={
+                goal > 0
+                  ? Math.min(100, (totalInterviews / goal) * 100)
+                  : 0
+              }
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                style={{
+                  width: `${goal > 0
+                    ? Math.min(
+                      100,
+                      (totalInterviews / goal) * 100
+                    )
+                    : 0
+                    }%`,
+                }}
+              />
+            </div>
+
+            {closedAt && (
+              <dl className="ica-quarter-closure-details">
+                <div>
+                  <dt>Fecha del cierre</dt>
+                  <dd>{formatDate(closedAt)}</dd>
+                </div>
+
+                <div>
+                  <dt>Responsable</dt>
+                  <dd>{closedByName || "No disponible"}</dd>
+                </div>
+              </dl>
+            )}
+
+            {isClosed ? (
+              <button
+                type="button"
+                className="ica-quarter-action reopen"
+                onClick={handleReopen}
+                disabled={saving || !hasRecords}
+              >
+                {saving ? "Procesando..." : "Reabrir trimestre"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ica-quarter-action close"
+                onClick={handleClose}
+                disabled={saving || !hasRecords}
+              >
+                {saving ? "Procesando..." : "Cerrar trimestre"}
+              </button>
+            )}
+          </section>
+
+
+          <section className="ica-quarter-audit">
+            <div className="ica-quarter-audit-heading">
+              <h2>Historial de cierres y reaperturas</h2>
+              <span>
+                {history.length} {history.length === 1 ? "acción" : "acciones"}
+              </span>
+            </div>
+
+            {history.length === 0 ? (
+              <p className="ica-quarter-empty">
+                Este trimestre todavía no tiene cierres ni reaperturas
+                registrados en el historial de auditoría.
+              </p>
+            ) : (
+              <div className="ica-quarter-audit-list">
+                {history.map((entry) => (
+                  <article
+                    className="ica-quarter-audit-entry"
+                    key={entry.id}
+                  >
+                    <div>
+                      <strong>
+                        {entry.action === "CLOSE"
+                          ? "Trimestre cerrado"
+                          : "Trimestre reabierto"}
+                      </strong>
+
+                      <span>{formatDate(entry.actedAt)}</span>
+                    </div>
+
+                    <p>
+                      {entry.previousStatus === "OPEN"
+                        ? "Abierto"
+                        : "Cerrado"}
+                      {" → "}
+                      {entry.newStatus === "OPEN"
+                        ? "Abierto"
+                        : "Cerrado"}
+                      {" · "}
+                      {entry.adminName || "Responsable no disponible"}
+                      {" · "}
+                      {entry.surveyCount} entrevistas al momento de la acción
+                    </p>
+
+                    {entry.justification && (
+                      <small>
+                        Justificación: {entry.justification}
+                      </small>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+        </>
       ) : (
-        solicitudes.map((solicitud) => (
-          <article
-            className="solicitud-cierre-card"
-            key={`${solicitud.branchId}-${solicitud.quarter}`}
-          >
-            <div>
-              <h3>Trimestre {solicitud.quarter}</h3>
-              <p>
-                <strong>Sede:</strong> {solicitud.branchId}
-              </p>
-              <p>
-                <strong>Solicitado por:</strong>{" "}
-                {solicitud.solicitadoPor || "Encuestador"}
-              </p>
-              <p>
-                <strong>Fecha:</strong>{" "}
-                {solicitud.fechaSolicitud
-                  ? new Date(solicitud.fechaSolicitud).toLocaleString()
-                  : "No disponible"}
-              </p>
-              <p>
-                <strong>Comunas incluidas:</strong> {solicitud.totalComunas}
-              </p>
-            </div>
-
-            <div className="solicitud-cierre-acciones">
-              <button
-                type="button"
-                disabled={procesando}
-                onClick={() => resolverSolicitud("APROBAR")}
-              >
-                Aprobar cierre
-              </button>
-
-              <button
-                type="button"
-                disabled={procesando}
-                onClick={() => resolverSolicitud("RECHAZAR")}
-              >
-                Rechazar
-              </button>
-            </div>
-          </article>
-        ))
+        <p className="ica-quarter-empty">
+          Ingresa un trimestre con formato 2026-Q1, 2026-Q2,
+          2026-Q3 o 2026-Q4 para consultar su estado.
+        </p>
       )}
     </section>
   );
 }
+
+export default ClosingRequests;

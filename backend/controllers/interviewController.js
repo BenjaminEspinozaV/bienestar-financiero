@@ -1,5 +1,7 @@
 const db = require("../config/db");
 const icaQuestionsModel = require("../models/icaQuestions");
+const ExcelJS = require("exceljs");
+const fs = require("fs");
 
 function obtenerQuarter(fecha) {
   const año = fecha.getFullYear();
@@ -9,6 +11,296 @@ function obtenerQuarter(fecha) {
   return `${año}-Q${trimestre}`;
 }
 
+
+async function importarEntrevistasExcel(req, res) {
+  if (!req.file) {
+    return res.status(400).json({
+      message: "Selecciona un archivo Excel.",
+    });
+  }
+
+  const connection = await db.getConnection();
+
+  try {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(req.file.path);
+
+    const sheet = workbook.getWorksheet("Datos");
+
+    if (!sheet || sheet.rowCount < 2) {
+      return res.status(400).json({
+        message: "El archivo no contiene filas de datos en la hoja Datos.",
+      });
+    }
+
+    const encabezados = {};
+
+    sheet.getRow(1).eachCell((cell, colNumber) => {
+      encabezados[String(cell.value || "").trim()] = colNumber;
+    });
+
+    const columnasNecesarias = [
+      "p02_edad",
+      "p03_sexo",
+      "comuna",
+      "p24_razon_otra",
+    ];
+
+    const faltantes = columnasNecesarias.filter(
+      (columna) => !encabezados[columna]
+    );
+
+    if (faltantes.length) {
+      return res.status(400).json({
+        message: `Faltan columnas en el Excel: ${faltantes.join(", ")}`,
+      });
+    }
+
+    const columnasPreguntas = [
+      ...Array.from({ length: 23 }, (_, i) => ({
+        columna: `p${String(i + 5).padStart(2, "0")}_`,
+        preguntaId: i + 1,
+      })),
+      ...Array.from({ length: 5 }, (_, i) => ({
+        columna: `p${String(i + 28).padStart(2, "0")}_`,
+        preguntaId: i + 26,
+      })),
+    ];
+
+    const [preguntasBD] = await connection.query(
+      "SELECT id, answers FROM icaquestions ORDER BY id"
+    );
+
+    const idsDisponibles = new Set(
+      preguntasBD.map((pregunta) => Number(pregunta.id))
+    );
+
+    const mapaPreguntas = columnasPreguntas.map((item) => {
+      const nombreColumna = Object.keys(encabezados).find(
+        (nombre) => nombre.startsWith(item.columna)
+      );
+
+      return {
+        ...item,
+        nombreColumna,
+        colNumber: nombreColumna ? encabezados[nombreColumna] : null,
+      };
+    });
+
+    const columnasSinCorrespondencia = mapaPreguntas
+      .filter((item) => !item.colNumber || !idsDisponibles.has(item.preguntaId))
+      .map((item) => item.columna);
+
+    if (columnasSinCorrespondencia.length) {
+      return res.status(400).json({
+        message:
+          "No se pudieron relacionar todas las columnas del Excel con las preguntas de la base de datos.",
+        columnas: columnasSinCorrespondencia,
+      });
+    }
+
+    const quarter = obtenerQuarter(new Date());
+
+    const [cierre] = await connection.query(
+      `SELECT COUNT(*) AS total
+       FROM icadata i
+       INNER JOIN commune c ON c.id = i.Commune_id
+       WHERE c.Branch_id = ?
+         AND i.quarter = ?
+         AND i.closureStatus = 'CERRADO'`,
+      [req.user.branchId, quarter]
+    );
+
+    if (Number(cierre[0].total) > 0) {
+      return res.status(403).json({
+        message: "El trimestre está cerrado para tu sede.",
+      });
+    }
+
+    const errores = [];
+    let importadas = 0;
+
+    for (let numeroFila = 2; numeroFila <= sheet.rowCount; numeroFila++) {
+      const row = sheet.getRow(numeroFila);
+
+      if (row.values.slice(1).every((value) => value == null || value === "")) {
+        continue;
+      }
+
+      try {
+        const valor = (nombre) => {
+          const columna = encabezados[nombre];
+          if (!columna) return null;
+
+          const cell = row.getCell(columna);
+          return cell.value?.text ?? cell.value ?? null;
+        };
+
+        const edad = Number(valor("p02_edad"));
+        const genero = String(valor("p03_sexo") || "").trim();
+        const comunaNombre = String(valor("comuna") || "").trim();
+
+        if (!Number.isInteger(edad) || edad < 1 || edad > 120) {
+          throw new Error("Edad inválida.");
+        }
+
+        if (!genero || !comunaNombre) {
+          throw new Error("Faltan género o comuna.");
+        }
+
+        const [comunasEncontradas] = await connection.query(
+          `SELECT id
+           FROM commune
+           WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))
+           LIMIT 1`,
+          [comunaNombre]
+        );
+
+        if (!comunasEncontradas.length) {
+          throw new Error(`No existe la comuna "${comunaNombre}".`);
+        }
+
+        const comunaId = comunasEncontradas[0].id;
+
+        const [registrosICA] = await connection.query(
+          `SELECT id
+           FROM icadata
+           WHERE Commune_id = ? AND quarter = ?
+           LIMIT 1`,
+          [comunaId, quarter]
+        );
+
+        if (!registrosICA.length) {
+          throw new Error(
+            `No existe un registro ICA para ${comunaNombre} en ${quarter}.`
+          );
+        }
+
+        const respuestas = {};
+
+        for (const item of mapaPreguntas) {
+          const cell = row.getCell(item.colNumber);
+          let respuesta = cell.value?.text ?? cell.value;
+
+          if (respuesta == null || String(respuesta).trim() === "") {
+            continue;
+          }
+
+          respuesta = String(respuesta).trim();
+
+          if (item.nombreColumna === "p24_razon_vida") {
+            const razonOtra = valor("p24_razon_otra");
+
+            respuestas[item.preguntaId] = {
+              respuesta: respuesta,
+              otra: razonOtra ? String(razonOtra).trim() : "",
+            };
+
+            continue;
+          }
+
+          const letras = respuesta
+            .split(";")
+            .map((letra) => letra.trim().toUpperCase())
+            .filter(Boolean);
+
+          const indices = letras.map((letra) => {
+            if (!/^[A-Z]$/.test(letra)) {
+              throw new Error(
+                `Respuesta inválida en ${item.nombreColumna}: ${letra}`
+              );
+            }
+
+            return letra.charCodeAt(0) - 65;
+          });
+
+          respuestas[item.preguntaId] =
+            indices.length > 1 ? indices : indices[0];
+        }
+
+        const razonOtra = valor("p24_razon_otra");
+
+        if (razonOtra && respuestas[20] !== undefined) {
+          const anterior = respuestas[20];
+
+          respuestas[20] = Array.isArray(anterior)
+            ? [...anterior, String(razonOtra).trim()]
+            : [anterior, String(razonOtra).trim()];
+        }
+
+        if (Object.keys(respuestas).length === 0) {
+          throw new Error("La fila no contiene respuestas.");
+        }
+
+        await connection.beginTransaction();
+
+        const calculo = calcularICA(respuestas, preguntasBD);
+
+        const [resultado] = await connection.query(
+          `INSERT INTO respondent
+            (age, gender, knowledge, \`usage\`, education,
+             foresight, predisposition, icaScore, education_level,
+             contributes, result, fkIcaData, surveyedBy)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'No especificado', 0, ?, ?, ?)`,
+          [
+            edad,
+            genero,
+            calculo.knowledge,
+            calculo.usage,
+            calculo.education,
+            calculo.foresight,
+            calculo.predisposition,
+            calculo.icaScore,
+            calculo.result,
+            registrosICA[0].id,
+            req.user.id,
+          ]
+        );
+
+        for (const [preguntaId, respuesta] of Object.entries(respuestas)) {
+          await connection.query(
+            `INSERT INTO respondentAnswer
+             (respondent_id, question_id, response)
+             VALUES (?, ?, ?)`,
+            [
+              resultado.insertId,
+              Number(preguntaId),
+              JSON.stringify(respuesta),
+            ]
+          );
+        }
+
+        await connection.commit();
+        importadas++;
+      } catch (errorFila) {
+        await connection.rollback();
+
+        errores.push({
+          fila: numeroFila,
+          error: errorFila.message,
+        });
+      }
+    }
+
+    return res.status(200).json({
+      message: "Proceso de importación finalizado.",
+      importadas,
+      errores,
+    });
+  } catch (error) {
+    console.error("Error al importar entrevistas:", error);
+
+    return res.status(500).json({
+      message: "No se pudo procesar el archivo Excel.",
+    });
+  } finally {
+    connection.release();
+
+    if (req.file?.path) {
+      fs.promises.unlink(req.file.path).catch(() => { });
+    }
+  }
+}
 async function obtenerPreguntasICA(req, res) {
   try {
     const preguntas = await icaQuestionsModel.getICAQuestions();
@@ -183,11 +475,11 @@ async function obtenerMisEntrevistas(req, res) {
     const promedioICA =
       puntajes.length > 0
         ? Number(
-            (
-              puntajes.reduce((total, puntaje) => total + puntaje, 0) /
-              puntajes.length
-            ).toFixed(2),
-          )
+          (
+            puntajes.reduce((total, puntaje) => total + puntaje, 0) /
+            puntajes.length
+          ).toFixed(2),
+        )
         : 0;
 
     res.json({
@@ -394,12 +686,12 @@ async function obtenerEstadoCierre(req, res) {
       resultado.length > 0
         ? resultado[0]
         : {
-            quarter,
-            meta: 100,
-            estadoCierre: "ABIERTO",
-            fechaSolicitud: null,
-            totalEntrevistas: 0,
-          };
+          quarter,
+          meta: 100,
+          estadoCierre: "ABIERTO",
+          fechaSolicitud: null,
+          totalEntrevistas: 0,
+        };
 
     return res.json({
       ...estado,
@@ -613,6 +905,365 @@ async function obtenerSolicitudesCierre(req, res) {
 }
 
 
+/* =========================================================
+   ADMINISTRACIÓN DE CIERRES TRIMESTRALES ICA
+   ========================================================= */
+
+function validarFormatoQuarter(quarter) {
+  return /^\d{4}-Q[1-4]$/.test(String(quarter || ""));
+}
+
+function obtenerBranchId(req) {
+  return Number(req.user?.branchId);
+}
+
+function obtenerUsuarioId(req) {
+  // Se admiten ambos nombres por si el JWT utiliza userId.
+  return Number(req.user?.id ?? req.user?.userId);
+}
+
+/**
+ * Consulta el estado de un trimestre para la sede
+ * del supervisor autenticado.
+ *
+ * GET /admin/estado-cierre?quarter=2026-Q4
+ */
+async function obtenerEstadoCierreAdmin(req, res) {
+  try {
+    const branchId = obtenerBranchId(req);
+    const quarter = String(req.query.quarter || "").trim().toUpperCase();
+
+    if (!Number.isInteger(branchId) || branchId <= 0) {
+      return res.status(400).json({
+        message: "El usuario no tiene una sede válida asignada."
+      });
+    }
+
+    if (!validarFormatoQuarter(quarter)) {
+      return res.status(400).json({
+        message: "El trimestre debe tener el formato YYYY-Q1, YYYY-Q2, YYYY-Q3 o YYYY-Q4."
+      });
+    }
+
+    const [rows] = await db.execute(
+      `SELECT
+        COUNT(DISTINCT i.id) AS totalRegistros,
+        COALESCE(MAX(i.surveyGoal), 0) AS surveyGoal,
+
+        COUNT(DISTINCT CASE
+            WHEN r.icaScore IS NOT NULL THEN r.id
+        END) AS totalInterviews,
+
+        COUNT(DISTINCT CASE
+            WHEN i.closureStatus = 'CERRADO' THEN i.id
+        END) AS registrosCerrados,
+
+        MAX(i.closureApprovedAt) AS closedAt,
+        MAX(i.closureApprovedBy) AS closedById
+
+     FROM icadata i
+     INNER JOIN commune c ON c.id = i.Commune_id
+     LEFT JOIN respondent r ON r.fkIcaData = i.id
+     WHERE c.Branch_id = ?
+       AND i.quarter = ?`,
+      [branchId, quarter]
+    );
+
+    const row = rows[0];
+
+    if (!row || Number(row.totalRegistros) === 0) {
+      return res.json({
+        state: {
+          quarter,
+          status: "SIN_RECORDS",
+          totalInterviews: 0,
+          surveyGoal: 0,
+          closedAt: null,
+          closedByName: null
+        }
+      });
+    }
+
+    const [closedByRows] = row.closedById
+      ? await db.execute(
+        `SELECT names, surnames
+         FROM users
+         WHERE id = ?
+         LIMIT 1`,
+        [row.closedById]
+      )
+      : [[]];
+
+    const totalRegistros = Number(row.totalRegistros);
+    const registrosCerrados = Number(row.registrosCerrados || 0);
+
+    const status =
+      registrosCerrados === totalRegistros
+        ? "CLOSED"
+        : "OPEN";
+
+    return res.json({
+      state: {
+        quarter,
+        status,
+        totalInterviews: Number(row.totalInterviews || 0),
+        surveyGoal: Number(row.surveyGoal || 0),
+        closedAt: row.closedAt || null,
+        closedByName: closedByRows[0]
+          ? `${closedByRows[0].names} ${closedByRows[0].surnames}`.trim()
+          : null
+      }
+    });
+  } catch (error) {
+    console.error("Error consultando estado de cierre ICA:", error);
+
+    return res.status(500).json({
+      message: "Error interno al consultar el estado del trimestre."
+    });
+  }
+}
+
+
+async function cambiarEstadoTrimestre(req, res, nuevoEstado) {
+  let connection;
+
+  try {
+    const branchId = obtenerBranchId(req);
+    const userId = obtenerUsuarioId(req);
+    const quarter = String(req.body.quarter || "").trim().toUpperCase();
+
+    if (!Number.isInteger(branchId) || branchId <= 0) {
+      return res.status(400).json({
+        message: "El usuario no tiene una sede válida asignada."
+      });
+    }
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(401).json({
+        message: "No se pudo identificar al usuario autenticado."
+      });
+    }
+
+    if (!validarFormatoQuarter(quarter)) {
+      return res.status(400).json({
+        message: "El trimestre debe tener un formato válido, por ejemplo 2026-Q4."
+      });
+    }
+
+    const isClosing = nuevoEstado === "CERRADO";
+    const justification = String(req.body.justification || "").trim();
+
+    if (!isClosing && !justification) {
+      return res.status(400).json({
+        message: "La justificación para reabrir el trimestre es obligatoria."
+      });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    // Bloqueamos los registros ICA del trimestre y sede seleccionados.
+    const [records] = await connection.execute(
+      `SELECT i.id, i.closureStatus
+             FROM icadata i
+             INNER JOIN commune c ON c.id = i.Commune_id
+             WHERE c.Branch_id = ?
+               AND i.quarter = ?
+             FOR UPDATE`,
+      [branchId, quarter]
+    );
+
+    if (records.length === 0) {
+      await connection.rollback();
+
+      return res.status(404).json({
+        message: "No existen registros ICA para ese trimestre en tu sede."
+      });
+    }
+
+    const allClosed = records.every(
+      (record) => record.closureStatus === "CERRADO"
+    );
+
+    const allOpen = records.every(
+      (record) =>
+        !record.closureStatus ||
+        record.closureStatus === "ABIERTO" ||
+        record.closureStatus === "RECHAZADO"
+    );
+
+    if (isClosing && allClosed) {
+      await connection.rollback();
+
+      return res.status(409).json({
+        message: "El trimestre ya está cerrado."
+      });
+    }
+
+    if (!isClosing && allOpen) {
+      await connection.rollback();
+
+      return res.status(409).json({
+        message: "El trimestre ya está abierto."
+      });
+    }
+
+    // Total de entrevistas contabilizadas para el historial.
+    const [countRows] = await connection.execute(
+      `SELECT COUNT(DISTINCT r.id) AS totalInterviews
+             FROM icadata i
+             INNER JOIN commune c ON c.id = i.Commune_id
+             LEFT JOIN respondent r ON r.fkIcaData = i.id
+             WHERE c.Branch_id = ?
+               AND i.quarter = ?
+               AND r.icaScore IS NOT NULL`,
+      [branchId, quarter]
+    );
+
+    const surveyCount = Number(countRows[0]?.totalInterviews || 0);
+    const previousStatus = allClosed ? "CLOSED" : "OPEN";
+    const newStatus = isClosing ? "CLOSED" : "OPEN";
+
+    if (isClosing) {
+      await connection.execute(
+        `UPDATE icadata i
+                 INNER JOIN commune c ON c.id = i.Commune_id
+                 SET
+                    i.closureStatus = 'CERRADO',
+                    i.closureApprovedBy = ?,
+                    i.closureApprovedAt = NOW()
+                 WHERE c.Branch_id = ?
+                   AND i.quarter = ?`,
+        [userId, branchId, quarter]
+      );
+    } else {
+      await connection.execute(
+        `UPDATE icadata i
+                 INNER JOIN commune c ON c.id = i.Commune_id
+                 SET
+                    i.closureStatus = 'ABIERTO',
+                    i.closureRequestedBy = NULL,
+                    i.closureRequestedAt = NULL,
+                    i.closureApprovedBy = NULL,
+                    i.closureApprovedAt = NULL
+                 WHERE c.Branch_id = ?
+                   AND i.quarter = ?`,
+        [branchId, quarter]
+      );
+    }
+
+    // Registrar el cierre o la reapertura para auditoría.
+    await connection.execute(
+      `INSERT INTO ica_closure_audit (
+                branchId,
+                quarter,
+                action,
+                previousStatus,
+                newStatus,
+                adminId,
+                justification,
+                surveyCount
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        branchId,
+        quarter,
+        isClosing ? "CLOSE" : "REOPEN",
+        previousStatus,
+        newStatus,
+        userId,
+        isClosing ? null : justification,
+        surveyCount
+      ]
+    );
+
+    await connection.commit();
+
+    return res.json({
+      message: isClosing
+        ? `El trimestre ${quarter} se cerró correctamente.`
+        : `El trimestre ${quarter} se reabrió correctamente.`,
+      state: {
+        quarter,
+        status: isClosing ? "CLOSED" : "OPEN",
+        totalInterviews: surveyCount
+      }
+    });
+  } catch (error) {
+    if (connection) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Error revirtiendo la transacción:", rollbackError);
+      }
+    }
+
+    console.error("Error cambiando estado del trimestre ICA:", error);
+
+    return res.status(500).json({
+      message: "Error interno al cambiar el estado del trimestre."
+    });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+}
+
+async function cerrarTrimestre(req, res) {
+  return cambiarEstadoTrimestre(req, res, "CERRADO");
+}
+
+async function reabrirTrimestre(req, res) {
+  return cambiarEstadoTrimestre(req, res, "ABIERTO");
+}
+
+async function obtenerHistorialCierre(req, res) {
+  try {
+    const branchId = obtenerBranchId(req);
+    const quarter = String(req.query.quarter || "").trim().toUpperCase();
+
+    if (!Number.isInteger(branchId) || branchId <= 0) {
+      return res.status(400).json({
+        message: "El usuario no tiene una sede válida asignada."
+      });
+    }
+
+    if (!validarFormatoQuarter(quarter)) {
+      return res.status(400).json({
+        message: "El trimestre debe tener un formato válido."
+      });
+    }
+
+    const [history] = await db.execute(
+      `SELECT
+                a.id,
+                a.branchId,
+                a.quarter,
+                a.action,
+                a.previousStatus,
+                a.newStatus,
+                a.justification,
+                a.surveyCount,
+                a.actedAt,
+                TRIM(CONCAT(u.names, ' ', u.surnames)) AS adminName
+             FROM ica_closure_audit a
+             LEFT JOIN users u ON u.id = a.adminId
+             WHERE a.branchId = ?
+               AND a.quarter = ?
+             ORDER BY a.actedAt DESC, a.id DESC`,
+      [branchId, quarter]
+    );
+
+    return res.json({ history });
+  } catch (error) {
+    console.error("Error consultando historial de cierre ICA:", error);
+
+    return res.status(500).json({
+      message: "Error interno al consultar el historial de cierres."
+    });
+  }
+}
+
 module.exports = {
   obtenerPreguntasICA,
   guardarEntrevista,
@@ -621,5 +1272,10 @@ module.exports = {
   obtenerEstadoCierre,
   solicitarCierre,
   resolverCierre,
-  obtenerSolicitudesCierre
+  obtenerSolicitudesCierre,
+  importarEntrevistasExcel,
+  obtenerEstadoCierreAdmin,
+  cerrarTrimestre,
+  reabrirTrimestre,
+  obtenerHistorialCierre
 };
