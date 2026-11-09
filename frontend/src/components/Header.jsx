@@ -14,7 +14,6 @@ function Header() {
         const token = localStorage.getItem("token");
         const storedUser = localStorage.getItem("user");
 
-        // No hay sesión
         if (!token || !storedUser) {
             navigate("/login");
             return;
@@ -22,19 +21,16 @@ function Header() {
 
         try {
             const user = JSON.parse(storedUser);
-            const role = String(user.role).toUpperCase();
 
-            if (role === "ADMIN" || role === "SUPERVISOR") {
-                navigate("/user-dashboard");
-            } else {
+            if (!user || !user.role) {
                 navigate("/login");
+                return;
             }
+
+            navigate("/user-dashboard");
+
         } catch (error) {
             console.error("Error leyendo usuario:", error);
-
-            localStorage.removeItem("token");
-            localStorage.removeItem("user");
-
             navigate("/login");
         }
     };
@@ -49,9 +45,8 @@ function Header() {
                 </Link>
 
                 <nav
-                    className={`nav-links ${
-                        isMenuOpen ? "open" : ""
-                    }`}
+                    className={`nav-links ${isMenuOpen ? "open" : ""
+                        }`}
                 >
                     <NavLink to="/" end>
                         Inicio

@@ -1,47 +1,15 @@
 const jwt = require("jsonwebtoken");
 const userModel = require("../models/user");
-
-/*
- * =========================================
- * VERIFICAR JWT + USUARIO ACTUAL
- * =========================================
- *
- * El JWT solamente identifica al usuario.
- *
- * Los datos importantes como:
- *
- * - role
- * - status
- * - branchId
- *
- * se obtienen nuevamente desde la base de datos.
- *
- * Esto evita que un JWT antiguo conserve
- * información vieja del usuario.
- *
- * =========================================
- */
-
 async function authenticateToken(req, res, next) {
   try {
     const authHeader = req.headers.authorization;
 
-    /*
-     * =====================================
-     * TOKEN OBLIGATORIO
-     * =====================================
-     */
     if (!authHeader) {
       return res.status(401).json({
         message: "Token requerido",
       });
     }
 
-    /*
-     * =====================================
-     * FORMATO BEARER
-     * =====================================
-     */
     const parts = authHeader.split(" ");
     const type = parts[0];
     const token = parts[1];
@@ -51,12 +19,6 @@ async function authenticateToken(req, res, next) {
         message: "Formato de token inválido",
       });
     }
-
-    /*
-     * =====================================
-     * JWT_SECRET
-     * =====================================
-     */
     if (!process.env.JWT_SECRET) {
       console.error("JWT_SECRET no está configurado.");
 
@@ -64,75 +26,30 @@ async function authenticateToken(req, res, next) {
         message: "Error de configuración del servidor",
       });
     }
-
-    /*
-     * =====================================
-     * VERIFICAR JWT
-     * =====================================
-     */
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    /*
-     * =====================================
-     * VALIDAR ID DEL JWT
-     * =====================================
-     */
     if (!decoded || !decoded.id) {
       return res.status(401).json({
         message: "Sesión inválida",
       });
     }
 
-    /*
-     * =====================================
-     * BUSCAR USUARIO ACTUAL
-     *
-     * IMPORTANTE:
-     *
-     * NO usamos decoded.role.
-     *
-     * Consultamos nuevamente MySQL.
-     * =====================================
-     */
     const user = await userModel.getUserById(decoded.id);
 
-    /*
-     * =====================================
-     * USUARIO YA NO EXISTE
-     * =====================================
-     */
     if (!user) {
       return res.status(401).json({
         message: "La sesión ya no es válida",
       });
     }
 
-    /*
-     * =====================================
-     * USUARIO INACTIVO
-     * =====================================
-     */
     if (String(user.status) !== "1") {
       return res.status(403).json({
         message: "El usuario está inactivo",
       });
     }
 
-    /*
-     * =====================================
-     * NORMALIZAR ROL ACTUAL
-     * =====================================
-     */
     const role = String(user.role || "").toUpperCase();
 
-    /*
-     * =====================================
-     * RECONSTRUIR req.user
-     *
-     * Estos datos son los actuales
-     * de la base de datos.
-     * =====================================
-     */
     req.user = {
       id: user.id,
       names: user.names,

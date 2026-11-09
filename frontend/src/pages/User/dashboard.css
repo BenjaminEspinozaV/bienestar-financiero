@@ -1866,21 +1866,32 @@
 }
 
 .supervisor-welcome {
-  margin-top: 32px;
+    margin-top: 32px;
 }
+
 .dashboard-tabs {
-  display: flex !important;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 32px !important;
-  width: 100%;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 24px !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+}
+
+.dashboard-tabs::-webkit-scrollbar {
+    display: none !important;
 }
 
 .dashboard-tabs .dashboard-tab {
-  flex: 0 0 auto;
-  width: auto;
-  margin-right: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    white-space: nowrap !important;
+    width: auto !important;
+    margin: 0 !important;
+    gap: 8px !important;
 }

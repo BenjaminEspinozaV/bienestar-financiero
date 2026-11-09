@@ -215,6 +215,7 @@ function ImportarICA() {
         uso: "",
         educacion: "",
         prevision: "",
+        predisposition: "",
         hombres: "",
         mujeres: "",
       },
@@ -642,19 +643,13 @@ function ImportarICA() {
                 <div className="comunas-table">
                   <div className="comunas-header">
                     <span>COMUNA</span>
-
                     <span>CONOCIMIENTO</span>
-
                     <span>COMPORTAMIENTO SEGURO DE VIDA</span>
-
                     <span>EDUCACIÓN</span>
-
                     <span>PREVISIÓN</span>
-
+                    <span>PREDISPOSICIÓN</span>
                     <span>ICA HOMBRES</span>
-
                     <span>ICA MUJERES</span>
-
                     <span>ACC.</span>
                   </div>
 
@@ -785,7 +780,32 @@ function ImportarICA() {
                         }}
                         onInput={(e) => e.target.setCustomValidity("")}
                       />
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        required
+                        value={comuna.predisposition ?? ""}
+                        onChange={(e) =>
+                          cambiarComuna(index, "predisposition", e.target.value)
+                        }
+                        onBlur={(e) => {
+                          const valor = e.target.value;
 
+                          if (
+                            valor !== "" &&
+                            (Number(valor) < 0 || Number(valor) > 100)
+                          ) {
+                            e.target.setCustomValidity(
+                              "Ingresa un valor entre 0 y 100"
+                            );
+                          } else {
+                            e.target.setCustomValidity("");
+                          }
+                        }}
+                        onInput={(e) => e.target.setCustomValidity("")}
+                      />
                       <input
                         type="number"
                         min="0"

@@ -1,7 +1,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./ClosingRequests.css";
-
+import Swal from "sweetalert2";
 const API = "http://localhost:3000/pulsoApi/ica";
 
 function formatDate(value) {
@@ -118,14 +118,32 @@ function ClosingRequests() {
 
     const quarter = selectedQuarter;
 
-    const confirmed = window.confirm(
-      `¿Confirmas cerrar el trimestre ${quarter}?\n\n` +
-      `Entrevistas registradas: ${state.totalInterviews ?? 0}\n\n` +
-      "Después del cierre no se podrán registrar nuevas entrevistas " +
-      "ICA en tu sede hasta que se reabra el trimestre."
-    );
+    const confirmed = await Swal.fire({
+      icon: "warning",
+      title: "¿Cerrar trimestre?",
+      html: `
+      <p>¿Confirmas cerrar el trimestre <strong>${quarter}</strong>?</p>
+      <br/>
+      <p>Entrevistas registradas: <strong>${state.totalInterviews ?? 0}</strong></p>
+      <br/>
+      <p>Después del cierre no se podrán registrar nuevas entrevistas ICA
+      en tu sede hasta que se reabra el trimestre.</p>
+    `,
+      background: "#050c1c",
+      color: "#f8fafc",
+      showCancelButton: true,
+      confirmButtonText: "Sí, cerrar trimestre",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#22d3ee",
+      cancelButtonColor: "#475569",
+      customClass: {
+        popup: "ica-swal-popup",
+        title: "ica-swal-title",
+        confirmButton: "ica-swal-button",
+      },
+    });
 
-    if (!confirmed) return;
+    if (!confirmed.isConfirmed) return;
 
     setSaving(true);
     setError("");
@@ -137,12 +155,41 @@ function ClosingRequests() {
         body: JSON.stringify({ quarter }),
       });
 
-      setSuccess(result.message || "Trimestre cerrado correctamente.");
-
       await loadQuarter(quarter);
+
+      Swal.fire({
+        icon: "success",
+        title: "¡Trimestre cerrado!",
+        text: result.message || "Trimestre cerrado correctamente.",
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonText: "Aceptar",
+        confirmButtonColor: "#22d3ee",
+        customClass: {
+          popup: "ica-swal-popup",
+          title: "ica-swal-title",
+          confirmButton: "ica-swal-button",
+        },
+      });
+
     } catch (actionError) {
       console.error("Error cerrando trimestre ICA:", actionError);
-      setError(actionError.message || "No se pudo cerrar el trimestre.");
+
+      Swal.fire({
+        icon: "error",
+        title: "Error al cerrar trimestre",
+        text: actionError.message || "No se pudo cerrar el trimestre.",
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonText: "Aceptar",
+        confirmButtonColor: "#22d3ee",
+        customClass: {
+          popup: "ica-swal-popup",
+          title: "ica-swal-title",
+          confirmButton: "ica-swal-button",
+        },
+      });
+
     } finally {
       setSaving(false);
     }
@@ -153,24 +200,57 @@ function ClosingRequests() {
 
     const quarter = selectedQuarter;
 
-    const justification = window.prompt(
-      `Ingresa la justificación para reabrir ${quarter}:`
-    );
+    const { value: justification, isConfirmed } = await Swal.fire({
+      icon: "warning",
+      title: "Reabrir trimestre",
+      html: `
+      <p>Ingresa la justificación para reabrir el trimestre <strong>${quarter}</strong>.</p>
+    `,
+      input: "textarea",
+      inputPlaceholder: "Escribe la justificación...",
+      inputAttributes: {
+        "aria-label": "Justificación para reabrir el trimestre",
+      },
+      background: "#050c1c",
+      color: "#f8fafc",
+      showCancelButton: true,
+      confirmButtonText: "Continuar",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#22d3ee",
+      cancelButtonColor: "#475569",
+      customClass: {
+        popup: "ica-swal-popup",
+        title: "ica-swal-title",
+        confirmButton: "ica-swal-button",
+      },
+      inputValidator: (value) => {
+        if (!value || !value.trim()) {
+          return "La justificación es obligatoria.";
+        }
+      },
+    });
 
-    if (justification === null) return;
+    if (!isConfirmed) return;
 
-    if (!justification.trim()) {
-      setError("La justificación para reabrir el trimestre es obligatoria.");
-      return;
-    }
+    const confirmation = await Swal.fire({
+      icon: "question",
+      title: "¿Reabrir trimestre?",
+      text: `Se permitirá nuevamente el registro de entrevistas ICA en tu sede para ${quarter}.`,
+      background: "#050c1c",
+      color: "#f8fafc",
+      showCancelButton: true,
+      confirmButtonText: "Sí, reabrir",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#22d3ee",
+      cancelButtonColor: "#475569",
+      customClass: {
+        popup: "ica-swal-popup",
+        title: "ica-swal-title",
+        confirmButton: "ica-swal-button",
+      },
+    });
 
-    const confirmed = window.confirm(
-      `¿Confirmas reabrir ${quarter}?\n\n` +
-      "Se permitirá nuevamente el registro de entrevistas ICA " +
-      "en tu sede."
-    );
-
-    if (!confirmed) return;
+    if (!confirmation.isConfirmed) return;
 
     setSaving(true);
     setError("");
@@ -185,14 +265,41 @@ function ClosingRequests() {
         }),
       });
 
-      setSuccess(result.message || "Trimestre reabierto correctamente.");
-
       await loadQuarter(quarter);
+
+      Swal.fire({
+        icon: "success",
+        title: "¡Trimestre reabierto!",
+        text: result.message || "Trimestre reabierto correctamente.",
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonText: "Aceptar",
+        confirmButtonColor: "#22d3ee",
+        customClass: {
+          popup: "ica-swal-popup",
+          title: "ica-swal-title",
+          confirmButton: "ica-swal-button",
+        },
+      });
+
     } catch (actionError) {
       console.error("Error reabriendo trimestre ICA:", actionError);
-      setError(
-        actionError.message || "No se pudo reabrir el trimestre."
-      );
+
+      Swal.fire({
+        icon: "error",
+        title: "Error al reabrir trimestre",
+        text: actionError.message || "No se pudo reabrir el trimestre.",
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonText: "Aceptar",
+        confirmButtonColor: "#22d3ee",
+        customClass: {
+          popup: "ica-swal-popup",
+          title: "ica-swal-title",
+          confirmButton: "ica-swal-button",
+        },
+      });
+
     } finally {
       setSaving(false);
     }
