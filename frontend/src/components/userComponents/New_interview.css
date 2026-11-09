@@ -1131,3 +1131,48 @@
         width: 100%;
     }
 }
+/* Mensajes de validación */
+.ica-feedback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  margin: 20px 0;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  animation: feedbackAppear 0.25s ease;
+}
+
+.ica-feedback-error {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.10);
+  border: 1px solid rgba(239, 68, 68, 0.30);
+}
+
+.ica-feedback-error svg {
+  color: #ef4444;
+  flex-shrink: 0;
+}
+
+.ica-feedback-success {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.10);
+  border: 1px solid rgba(34, 197, 94, 0.30);
+}
+
+.ica-feedback-success svg {
+  color: #22c55e;
+  flex-shrink: 0;
+}
+
+@keyframes feedbackAppear {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

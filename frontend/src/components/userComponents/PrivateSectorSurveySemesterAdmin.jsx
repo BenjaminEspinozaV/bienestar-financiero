@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import Swal from "sweetalert2";
 import {
     closePrivateSectorSurveySemester,
     getPrivateSectorSurveySemesterHistory,
@@ -100,82 +101,213 @@ function PrivateSectorSurveySemesterAdmin() {
     }, [loadSemester, refreshSemesters]);
 
     async function handleClose() {
-        if (!state || state.status !== "OPEN") return;
+        if (!state || state.status !== "OPEN" || saving) return;
+
         const semester = state.semester;
-        const confirmed = window.confirm(
-            `¿Confirmas cerrar ${semester}?\n\n`
-            + `Encuestas actuales: ${state.surveyCount}\n\n`
-            + "No se podrán subir nuevas encuestas a este semestre. "
-            + "Los datos históricos permanecerán disponibles."
-        );
-        if (!confirmed) return;
+
+        const confirmed = await Swal.fire({
+            icon: "warning",
+            title: "¿Cerrar semestre?",
+            html: `
+            <p>¿Confirmas cerrar el semestre <strong>${semester}</strong>?</p>
+            <br/>
+            <p>Encuestas actuales: <strong>${state.surveyCount ?? 0}</strong></p>
+            <br/>
+            <p>No se podrán subir nuevas encuestas a este semestre.
+            Los datos históricos permanecerán disponibles.</p>
+        `,
+            background: "#050c1c",
+            color: "#f8fafc",
+            showCancelButton: true,
+            confirmButtonText: "Sí, cerrar semestre",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#22d3ee",
+            cancelButtonColor: "#475569",
+            customClass: {
+                popup: "ica-swal-popup",
+                title: "ica-swal-title",
+                confirmButton: "ica-swal-button",
+            },
+        });
+
+        if (!confirmed.isConfirmed) return;
 
         setSaving(true);
         setError("");
         setSuccess("");
+
         try {
             const result = await closePrivateSectorSurveySemester(semester);
+
             setState(result.state);
             setSuccess(result.message);
+
             const [freshState, audit] = await Promise.all([
                 getPrivateSectorSurveySemesterStatus(semester),
                 getPrivateSectorSurveySemesterHistory(semester)
             ]);
+
             setState(freshState);
             setHistory(audit);
+
             await refreshSemesters();
+
+            Swal.fire({
+                icon: "success",
+                title: "¡Semestre cerrado!",
+                text: result.message || "El semestre se cerró correctamente.",
+                background: "#050c1c",
+                color: "#f8fafc",
+                confirmButtonText: "Aceptar",
+                confirmButtonColor: "#22d3ee",
+                customClass: {
+                    popup: "ica-swal-popup",
+                    title: "ica-swal-title",
+                    confirmButton: "ica-swal-button",
+                },
+            });
+
         } catch (actionError) {
             console.error("Error cerrando semestre SPE:", actionError);
-            setError(
-                actionError.message
-                || "No se pudo cerrar o actualizar el estado del semestre SPE."
-            );
+
+            Swal.fire({
+                icon: "error",
+                title: "Error al cerrar semestre",
+                text: actionError.message
+                    || "No se pudo cerrar o actualizar el estado del semestre SPE.",
+                background: "#050c1c",
+                color: "#f8fafc",
+                confirmButtonText: "Aceptar",
+                confirmButtonColor: "#22d3ee",
+                customClass: {
+                    popup: "ica-swal-popup",
+                    title: "ica-swal-title",
+                    confirmButton: "ica-swal-button",
+                },
+            });
+
         } finally {
             setSaving(false);
         }
     }
 
     async function handleReopen() {
-        if (!state || state.status !== "CLOSED") return;
-        const justification = window.prompt(
-            `Ingresa la justificación para reabrir ${state.semester}:`
-        );
-        if (justification === null) return;
-        if (!justification.trim()) {
-            setError("La justificación para reabrir el semestre es obligatoria.");
-            return;
-        }
+        if (!state || state.status !== "CLOSED" || saving) return;
+
         const semester = state.semester;
-        const confirmed = window.confirm(
-            `¿Confirmas reabrir ${semester}?\n\n`
-            + "Al reabrirlo se permitirán nuevas cargas conforme a los permisos actuales. "
-            + "Los datos existentes y el historial de auditoría se conservarán."
-        );
-        if (!confirmed) return;
+
+        // 1. Solicitar justificación
+        const { value: justification, isConfirmed } = await Swal.fire({
+            icon: "warning",
+            title: "Reabrir semestre",
+            html: `
+            <p>Ingresa la justificación para reabrir el semestre
+            <strong>${semester}</strong>.</p>
+        `,
+            input: "textarea",
+            inputPlaceholder: "Escribe la justificación...",
+            inputAttributes: {
+                "aria-label": "Justificación para reabrir el semestre",
+            },
+            background: "#050c1c",
+            color: "#f8fafc",
+            showCancelButton: true,
+            confirmButtonText: "Continuar",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#22d3ee",
+            cancelButtonColor: "#475569",
+            customClass: {
+                popup: "ica-swal-popup",
+                title: "ica-swal-title",
+                confirmButton: "ica-swal-button",
+            },
+            inputValidator: (value) => {
+                if (!value || !value.trim()) {
+                    return "La justificación es obligatoria.";
+                }
+            },
+        });
+
+        if (!isConfirmed) return;
+
+        // 2. Confirmar reapertura
+        const confirmation = await Swal.fire({
+            icon: "question",
+            title: "¿Reabrir semestre?",
+            text: `Se permitirán nuevas cargas para ${semester} conforme a los permisos actuales. Los datos existentes y el historial de auditoría se conservarán.`,
+            background: "#050c1c",
+            color: "#f8fafc",
+            showCancelButton: true,
+            confirmButtonText: "Sí, reabrir",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#22d3ee",
+            cancelButtonColor: "#475569",
+            customClass: {
+                popup: "ica-swal-popup",
+                title: "ica-swal-title",
+                confirmButton: "ica-swal-button",
+            },
+        });
+
+        if (!confirmation.isConfirmed) return;
 
         setSaving(true);
         setError("");
         setSuccess("");
+
         try {
             const result = await reopenPrivateSectorSurveySemester(
                 semester,
                 justification.trim()
             );
+
             setState(result.state);
             setSuccess(result.message);
+
             const [freshState, audit] = await Promise.all([
                 getPrivateSectorSurveySemesterStatus(semester),
                 getPrivateSectorSurveySemesterHistory(semester)
             ]);
+
             setState(freshState);
             setHistory(audit);
+
             await refreshSemesters();
+
+            Swal.fire({
+                icon: "success",
+                title: "¡Semestre reabierto!",
+                text: result.message || "El semestre se reabrió correctamente.",
+                background: "#050c1c",
+                color: "#f8fafc",
+                confirmButtonText: "Aceptar",
+                confirmButtonColor: "#22d3ee",
+                customClass: {
+                    popup: "ica-swal-popup",
+                    title: "ica-swal-title",
+                    confirmButton: "ica-swal-button",
+                },
+            });
+
         } catch (actionError) {
             console.error("Error reabriendo semestre SPE:", actionError);
-            setError(
-                actionError.message
-                || "No se pudo reabrir o actualizar el estado del semestre SPE."
-            );
+
+            Swal.fire({
+                icon: "error",
+                title: "Error al reabrir semestre",
+                text: actionError.message
+                    || "No se pudo reabrir o actualizar el estado del semestre SPE.",
+                background: "#050c1c",
+                color: "#f8fafc",
+                confirmButtonText: "Aceptar",
+                confirmButtonColor: "#22d3ee",
+                customClass: {
+                    popup: "ica-swal-popup",
+                    title: "ica-swal-title",
+                    confirmButton: "ica-swal-button",
+                },
+            });
+
         } finally {
             setSaving(false);
         }

@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { FileSpreadsheet, ClipboardList, Upload, Download } from "lucide-react";
+import {
+  FileSpreadsheet,
+  ClipboardList,
+  Upload,
+  Download,
+  AlertCircle,
+  CheckCircle2
+} from "lucide-react";
 import "./New_interview.css";
 
 function NuevaEntrevista() {
@@ -14,7 +21,11 @@ function NuevaEntrevista() {
   const [modo, setModo] = useState("manual");
   const [archivoExcel, setArchivoExcel] = useState(null);
   const [guardando, setGuardando] = useState(false);
-
+  const [mensajeError, setMensajeError] = useState("");
+  const [mensajeExito, setMensajeExito] = useState("");
+  const [verificandoCierre, setVerificandoCierre] = useState(true);
+  const [trimestreCerrado, setTrimestreCerrado] = useState(false);
+  const [errorCierre, setErrorCierre] = useState("");
   useEffect(() => {
     async function cargarPreguntas() {
       try {
@@ -71,6 +82,51 @@ function NuevaEntrevista() {
 
     cargarComunas();
   }, []);
+  useEffect(() => {
+    async function verificarCierreTrimestre() {
+      try {
+        setVerificandoCierre(true);
+        setErrorCierre("");
+
+        const token = localStorage.getItem("token");
+
+        const response = await fetch(
+          "http://localhost:3000/pulsoApi/ica/estado-cierre",
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message || "No se pudo verificar el estado del trimestre."
+          );
+        }
+
+        const estado = String(
+          data.estadoCierre ?? data.status ?? ""
+        ).toUpperCase();
+
+        setTrimestreCerrado(
+          estado === "CERRADO" || estado === "CLOSED"
+        );
+
+      } catch (error) {
+        console.error("Error verificando cierre:", error);
+        setErrorCierre(
+          error.message || "No se pudo verificar el estado del trimestre."
+        );
+      } finally {
+        setVerificandoCierre(false);
+      }
+    }
+
+    verificarCierreTrimestre();
+  }, []);
 
   function seleccionarRespuesta(preguntaId, respuesta) {
     setRespuestas((previas) => ({
@@ -105,7 +161,8 @@ function NuevaEntrevista() {
       alert("Completa la edad, el género y la comuna.");
       return;
     }
-
+    setMensajeError("");
+    setMensajeExito("");
     const preguntasObligatorias = preguntas.filter((pregunta) => {
       if (pregunta.id >= 26 && pregunta.id <= 30) {
         return respuestas[18] === "Sí";
@@ -156,7 +213,7 @@ function NuevaEntrevista() {
       setComuna("");
       setRespuestas({});
     } catch (error) {
-      alert(error.message);
+      setMensajeError(error.message || "No se pudo guardar la entrevista.");
     } finally {
       setGuardando(false);
     }
@@ -167,7 +224,8 @@ function NuevaEntrevista() {
       alert("Selecciona un archivo Excel.");
       return;
     }
-
+    setMensajeError("");
+    setMensajeExito("");
     const formData = new FormData();
     formData.append("archivo", archivoExcel);
 
@@ -202,7 +260,7 @@ function NuevaEntrevista() {
 
       setArchivoExcel(null);
     } catch (error) {
-      alert(error.message);
+      setMensajeError(error.message || "No se pudo importar el archivo Excel.");
     } finally {
       setGuardando(false);
     }
@@ -289,8 +347,61 @@ function NuevaEntrevista() {
             Carga Manual
           </button>
         </div>
+        {mensajeError && (
+          <div className="ica-feedback ica-feedback-error" role="alert">
+            <AlertCircle size={20} />
+            <span>{mensajeError}</span>
+          </div>
+        )}
 
-        {modo === "excel" ? (
+        {mensajeExito && (
+          <div className="ica-feedback ica-feedback-success" role="status">
+            <CheckCircle2 size={20} />
+            <span>{mensajeExito}</span>
+          </div>
+        )}
+
+
+        {verificandoCierre ? (
+          <div className="cierre-loading">
+            <div className="loading-circle"></div>
+            <p>Verificando disponibilidad del trimestre...</p>
+          </div>
+
+        ) : errorCierre ? (
+
+          <div className="cierre-error">
+            <AlertCircle size={32} />
+            <h3>No se pudo verificar el trimestre</h3>
+            <p>{errorCierre}</p>
+          </div>
+
+        ) : trimestreCerrado ? (
+
+          <div className="trimestre-cerrado">
+            <div className="trimestre-cerrado-icon">
+              <AlertCircle size={36} />
+            </div>
+
+            <span className="dashboard-eyebrow">
+              REGISTRO DE ENTREVISTAS
+            </span>
+
+            <h2>Trimestre cerrado</h2>
+
+            <p>
+              El trimestre está cerrado para tu sede.
+              No es posible registrar nuevas entrevistas ICA
+              ni importar encuestas durante este periodo.
+            </p>
+
+            <div className="trimestre-cerrado-info">
+              <span>Estado del periodo</span>
+              <strong>CERRADO</strong>
+            </div>
+          </div>
+
+        ) : modo === "excel" ? (
           <section className="ica-excel-module">
             <div className="ica-excel-heading">
               <span className="ica-survey-card-icon" aria-hidden="true">
@@ -298,9 +409,12 @@ function NuevaEntrevista() {
               </span>
               <div>
                 <h2>Cargar encuestas desde Excel</h2>
-                <p>Selecciona el archivo Excel con las respuestas de las entrevistas ICA.</p>
+                <p>
+                  Selecciona el archivo Excel con las respuestas de las entrevistas ICA.
+                </p>
               </div>
             </div>
+
             <div className="ica-excel-template">
               <div className="ica-excel-template-copy">
                 <span className="ica-excel-template-icon" aria-hidden="true">
@@ -324,8 +438,10 @@ function NuevaEntrevista() {
                 Descargar plantilla
               </button>
             </div>
+
             <div className="ica-excel-field">
               <label htmlFor="ica-excel-file">Archivo Excel</label>
+
               <label
                 className={`ica-excel-picker ${archivoExcel ? "has-file" : ""}`}
                 htmlFor="ica-excel-file"
@@ -336,19 +452,23 @@ function NuevaEntrevista() {
                   accept=".xlsx"
                   onChange={seleccionarArchivo}
                 />
+
                 <span className="ica-excel-file-icon" aria-hidden="true">
                   <Upload size={21} />
                 </span>
+
                 <span className="ica-excel-file-copy">
                   <strong>
                     {archivoExcel ? archivoExcel.name : "Selecciona el archivo Excel"}
                   </strong>
+
                   <small>
                     {archivoExcel
                       ? "Archivo seleccionado"
                       : "Formato .xlsx · Haz clic para buscar en tu equipo"}
                   </small>
                 </span>
+
                 <span className="ica-excel-file-action">
                   {archivoExcel ? "Cambiar" : "Examinar"}
                 </span>
@@ -364,6 +484,7 @@ function NuevaEntrevista() {
                     : "Selecciona un archivo para continuar."}
                 </span>
               </div>
+
               <button
                 type="button"
                 className="ica-excel-submit"
@@ -375,7 +496,49 @@ function NuevaEntrevista() {
               </button>
             </div>
           </section>
+
+        ) : verificandoCierre ? (
+
+          <div className="cierre-loading">
+            <div className="loading-circle"></div>
+            <p>Verificando disponibilidad del trimestre...</p>
+          </div>
+
+        ) : errorCierre ? (
+
+          <div className="cierre-error">
+            <AlertCircle size={32} />
+            <h3>No se pudo verificar el trimestre</h3>
+            <p>{errorCierre}</p>
+          </div>
+
+        ) : trimestreCerrado ? (
+
+          <div className="trimestre-cerrado">
+            <div className="trimestre-cerrado-icon">
+              <AlertCircle size={36} />
+            </div>
+
+            <span className="dashboard-eyebrow">
+              REGISTRO DE ENTREVISTAS
+            </span>
+
+            <h2>Trimestre cerrado</h2>
+
+            <p>
+              El trimestre está cerrado para tu sede.
+              No es posible registrar nuevas entrevistas ICA
+              durante este periodo.
+            </p>
+
+            <div className="trimestre-cerrado-info">
+              <span>Estado del periodo</span>
+              <strong>CERRADO</strong>
+            </div>
+          </div>
+
         ) : (
+
           <section className="nueva-entrevista">
             <div className="entrevista-header">
               <div>
@@ -399,6 +562,7 @@ function NuevaEntrevista() {
                 <span>Progreso de la entrevista</span>
                 <strong>{progreso}%</strong>
               </div>
+
               <div className="progreso-barra">
                 <div
                   className="progreso-barra-fill"
@@ -446,6 +610,7 @@ function NuevaEntrevista() {
                     onChange={(event) => setComuna(event.target.value)}
                   >
                     <option value="">Seleccionar comuna</option>
+
                     {comunas
                       .filter((item) => item.status?.toLowerCase() === "activo")
                       .map((item) => (
@@ -478,6 +643,7 @@ function NuevaEntrevista() {
                       <span className="numero-pregunta">
                         {String(index + 1).padStart(2, "0")}
                       </span>
+
                       <span className="dimension-pregunta">
                         {pregunta.dimension}
                       </span>
@@ -503,6 +669,7 @@ function NuevaEntrevista() {
                               seleccionarRespuesta(pregunta.id, respuesta)
                             }
                           />
+
                           <span className="respuesta-radio"></span>
                           <span className="respuesta-texto">{respuesta}</span>
                         </label>
@@ -538,6 +705,7 @@ function NuevaEntrevista() {
             </div>
           </section>
         )}
+
       </div>
     </section>
   );

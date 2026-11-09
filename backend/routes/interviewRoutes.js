@@ -84,28 +84,28 @@ router.post(
 router.get(
   "/admin/estado-cierre",
   authenticateToken,
-  requireRole("SUPERVISOR"),
+  requireRole("ADMIN"),
   interviewController.obtenerEstadoCierreAdmin
 );
 
 router.post(
   "/cerrar-trimestre",
   authenticateToken,
-  requireRole("SUPERVISOR"),
+  requireRole("ADMIN"),
   interviewController.cerrarTrimestre
 );
 
 router.post(
   "/reabrir-trimestre",
   authenticateToken,
-  requireRole("SUPERVISOR"),
+  requireRole("ADMIN"),
   interviewController.reabrirTrimestre
 );
 
 router.get(
   "/historial-cierre",
   authenticateToken,
-  requireRole("SUPERVISOR"),
+  requireRole("ADMIN"),
   interviewController.obtenerHistorialCierre
 );
 module.exports = router;

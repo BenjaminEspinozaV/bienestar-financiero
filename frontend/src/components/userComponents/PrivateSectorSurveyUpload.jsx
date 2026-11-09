@@ -34,7 +34,14 @@ function PrivateSectorSurveyUpload() {
     const [semesterStatusError, setSemesterStatusError] = useState("");
     const fileInput = useRef(null);
     const semesterRequestId = useRef(0);
+    const semesterIsOpen = semesterStatus?.status === "OPEN";
 
+    const semesterIsClosed = semesterStatus?.status === "CLOSED";
+
+    const canUpload =
+        semesterIsOpen &&
+        !semesterStatusLoading &&
+        !semesterStatusError;
     async function checkSemesterStatus(semester) {
         const requestId = ++semesterRequestId.current;
         setSemesterStatus(null);
@@ -109,15 +116,24 @@ function PrivateSectorSurveyUpload() {
 
     function selectSurveyFile(selectedFile) {
         clearMessages();
+
+        if (!canUpload) {
+            setSurveyFile(null);
+            setError("No puedes cargar encuestas porque el semestre no está habilitado.");
+            return;
+        }
+
         if (!selectedFile) {
             setSurveyFile(null);
             return;
         }
+
         if (!selectedFile.name.toLowerCase().endsWith(".xlsx")) {
             setSurveyFile(null);
             setError("Selecciona la plantilla completada en formato .xlsx.");
             return;
         }
+
         setSurveyFile(selectedFile);
     }
 
@@ -231,8 +247,12 @@ function PrivateSectorSurveyUpload() {
 
                 <form className="spe-survey-form" onSubmit={submitSurvey}>
                     <div className="spe-survey-fields">
+                        {/* SEMESTRE */}
                         <div className="spe-survey-field">
-                            <label htmlFor="ps-survey-semester">Semestre de la encuesta</label>
+                            <label htmlFor="ps-survey-semester">
+                                Semestre de la encuesta
+                            </label>
+
                             <input
                                 id="ps-survey-semester"
                                 type="text"
@@ -240,8 +260,15 @@ function PrivateSectorSurveyUpload() {
                                 onChange={(event) => {
                                     const value = event.target.value;
                                     const normalized = normalizeSemester(value);
+
                                     setSurveySemester(value);
                                     clearMessages();
+                                    setSurveyFile(null);
+
+                                    if (fileInput.current) {
+                                        fileInput.current.value = "";
+                                    }
+
                                     if (/^S[12] \d{4}$/.test(normalized)) {
                                         checkSemesterStatus(normalized);
                                     } else {
@@ -253,101 +280,225 @@ function PrivateSectorSurveyUpload() {
                                 }}
                                 placeholder="S1 2027"
                                 autoComplete="off"
-                                aria-invalid={Boolean(error && error.includes("semestre válido"))}
+                                aria-invalid={Boolean(
+                                    error && error.includes("semestre válido")
+                                )}
                                 disabled={processing}
                             />
-                            <span className="spe-survey-hint">Formato: S1 2027 o S2 2027</span>
+
+                            <span className="spe-survey-hint">
+                                Formato: S1 2027 o S2 2027
+                            </span>
+
+                            {/* ESTADO DEL SEMESTRE */}
                             {semesterStatusLoading && (
-                                <span className="spe-survey-semester-state" role="status">
+                                <span
+                                    className="spe-survey-semester-state"
+                                    role="status"
+                                >
                                     Verificando estado del semestre...
                                 </span>
                             )}
-                            {!semesterStatusLoading && semesterStatus?.status === "OPEN" && (
-                                <span className="spe-survey-semester-state is-open">
-                                    Semestre abierto para nuevas encuestas.
-                                </span>
-                            )}
-                            {!semesterStatusLoading && semesterStatus?.status === "CLOSED" && (
-                                <span className="spe-survey-semester-state is-closed" role="alert">
-                                    Semestre cerrado. No se admiten nuevas cargas.
-                                </span>
-                            )}
+
+                            {!semesterStatusLoading &&
+                                semesterStatus?.status === "OPEN" && (
+                                    <span className="spe-survey-semester-state is-open">
+                                        Semestre abierto para nuevas encuestas.
+                                    </span>
+                                )}
+
+                            {!semesterStatusLoading &&
+                                semesterStatus?.status === "CLOSED" && (
+                                    <span
+                                        className="spe-survey-semester-state is-closed"
+                                        role="alert"
+                                    >
+                                        Semestre cerrado. No se admiten nuevas cargas.
+                                    </span>
+                                )}
+
                             {!semesterStatusLoading && semesterStatusError && (
-                                <span className="spe-survey-semester-state is-closed" role="alert">
+                                <span
+                                    className="spe-survey-semester-state is-closed"
+                                    role="alert"
+                                >
                                     {semesterStatusError}
                                 </span>
                             )}
                         </div>
 
-                        <div className="spe-survey-field">
-                            <label htmlFor="ps-survey-file">Archivo Excel completado</label>
-                            <label
-                                className={`spe-survey-file-picker${surveyFile ? " has-file" : ""}${processing ? " is-disabled" : ""}`}
-                                htmlFor="ps-survey-file"
+                        {/* ARCHIVO EXCEL Y BOTÓN DE CARGA: SOLO SI EL SEMESTRE ESTÁ ABIERTO */}
+                        {semesterStatus?.status === "OPEN" &&
+                            !semesterStatusLoading &&
+                            !semesterStatusError && (
+                                <>
+                                    <div className="spe-survey-field">
+                                        <label htmlFor="ps-survey-file">
+                                            Archivo Excel completado
+                                        </label>
+
+                                        <label
+                                            className={`spe-survey-file-picker${surveyFile ? " has-file" : ""}${processing ? " is-disabled" : ""}`}
+                                            htmlFor="ps-survey-file"
+                                        >
+                                            <input
+                                                ref={fileInput}
+                                                id="ps-survey-file"
+                                                type="file"
+                                                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                                onChange={(event) =>
+                                                    selectSurveyFile(event.target.files[0])
+                                                }
+                                                disabled={processing}
+                                            />
+
+                                            <span
+                                                className="spe-survey-file-icon"
+                                                aria-hidden="true"
+                                            >
+                                                <Upload size={20} />
+                                            </span>
+
+                                            <span className="spe-survey-file-copy">
+                                                <strong>
+                                                    {surveyFile
+                                                        ? surveyFile.name
+                                                        : "Selecciona el archivo Excel"}
+                                                </strong>
+
+                                                <small>
+                                                    {surveyFile
+                                                        ? "Archivo listo para importar"
+                                                        : "Formato .xlsx · Haz clic para buscar en tu equipo"}
+                                                </small>
+                                            </span>
+
+                                            <span className="spe-survey-file-action">
+                                                {surveyFile ? "Cambiar" : "Examinar"}
+                                            </span>
+                                        </label>
+                                    </div>
+
+                                    <div className="spe-survey-submit-row">
+                                        <div className="spe-survey-submit-copy">
+                                            <strong>¿Todo listo?</strong>
+                                            <span>
+                                                Se validarán las respuestas antes de guardar.
+                                            </span>
+                                        </div>
+
+                                        <button
+                                            type="submit"
+                                            className="spe-survey-submit"
+                                            disabled={processing || !surveyFile}
+                                        >
+                                            <Upload size={17} aria-hidden="true" />
+                                            {processing
+                                                ? "Procesando encuesta..."
+                                                : "Subir encuesta de empresas"}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+
+                        {/* MENSAJE: SEMESTRE CERRADO */}
+                        {!semesterStatusLoading &&
+                            semesterStatus?.status === "CLOSED" && (
+                                <div
+                                    className="spe-survey-feedback is-error"
+                                    role="alert"
+                                >
+                                    <AlertCircle size={20} aria-hidden="true" />
+                                    <span>
+                                        No es posible cargar encuestas porque el semestre
+                                        seleccionado se encuentra cerrado.
+                                    </span>
+                                </div>
+                            )}
+
+                        {/* MENSAJE: SEMESTRE NO INGRESADO O INVÁLIDO */}
+                        {!semesterStatusLoading &&
+                            !semesterStatusError &&
+                            !semesterStatus &&
+                            !/^S[12] \d{4}$/.test(normalizeSemester(surveySemester)) && (
+                                <div className="spe-survey-feedback">
+                                    <AlertCircle size={20} aria-hidden="true" />
+                                    <span>
+                                        Ingresa un semestre válido para habilitar la carga
+                                        de encuestas.
+                                    </span>
+                                </div>
+                            )}
+
+                        {/* MENSAJE: ERROR AL CONSULTAR EL ESTADO */}
+                        {!semesterStatusLoading && semesterStatusError && (
+                            <div
+                                className="spe-survey-feedback is-error"
+                                role="alert"
                             >
-                                <input
-                                    ref={fileInput}
-                                    id="ps-survey-file"
-                                    type="file"
-                                    accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                                    onChange={(event) => selectSurveyFile(event.target.files[0])}
-                                    disabled={processing}
-                                />
-                                <span className="spe-survey-file-icon" aria-hidden="true">
-                                    <Upload size={20} />
+                                <AlertCircle size={20} aria-hidden="true" />
+                                <span>
+                                    No se pudo verificar el semestre. Intenta nuevamente.
                                 </span>
-                                <span className="spe-survey-file-copy">
-                                    <strong>{surveyFile ? surveyFile.name : "Selecciona el archivo Excel"}</strong>
-                                    <small>{surveyFile ? "Archivo listo para importar" : "Formato .xlsx · Haz clic para buscar en tu equipo"}</small>
-                                </span>
-                                <span className="spe-survey-file-action">
-                                    {surveyFile ? "Cambiar" : "Examinar"}
-                                </span>
-                            </label>
-                        </div>
+                            </div>
+                        )}
                     </div>
 
-                    <div className="spe-survey-submit-row">
-                        <div className="spe-survey-submit-copy">
-                            <strong>¿Todo listo?</strong>
-                            <span>Se validarán las respuestas antes de guardar.</span>
-                        </div>
-                        <button
-                            type="submit"
-                            className="spe-survey-submit"
-                            disabled={processing || !surveyFile}
-                        >
-                            <Upload size={17} aria-hidden="true" />
-                            {processing ? "Procesando encuesta..." : "Subir encuesta de empresas"}
-                        </button>
-                    </div>
-
+                    {/* PROCESAMIENTO */}
                     {processing && (
-                        <div className="spe-survey-feedback is-loading" role="status">
-                            <span className="spe-survey-spinner" aria-hidden="true" />
-                            <span>Validando y guardando las encuestas...</span>
+                        <div
+                            className="spe-survey-feedback is-loading"
+                            role="status"
+                        >
+                            <span
+                                className="spe-survey-spinner"
+                                aria-hidden="true"
+                            />
+                            <span>
+                                Validando y guardando las encuestas...
+                            </span>
                         </div>
                     )}
 
+                    {/* ÉXITO */}
                     {success && (
-                        <div className="spe-survey-feedback is-success" role="status">
+                        <div
+                            className="spe-survey-feedback is-success"
+                            role="status"
+                        >
                             <CheckCircle2 size={20} aria-hidden="true" />
                             <span>{success}</span>
                         </div>
                     )}
+
+                    {/* ERROR */}
                     {error && (
-                        <div className="spe-survey-feedback is-error" role="alert">
+                        <div
+                            className="spe-survey-feedback is-error"
+                            role="alert"
+                        >
                             <AlertCircle size={20} aria-hidden="true" />
+
                             <div>
                                 <p>{error}</p>
+
                                 {validationErrors.length > 0 && (
                                     <ul>
                                         {validationErrors.map((item, index) => (
-                                            <li key={`${item.row || "file"}-${item.questionCode || "error"}-${index}`}>
-                                                {item.row ? `Fila ${item.row}: ` : ""}
-                                                {item.questionCode
-                                                    ? `${item.questionCode}${item.question ? ` (${item.question})` : ""}: `
+                                            <li
+                                                key={`${item.row || "file"}-${item.questionCode || "error"}-${index}`}
+                                            >
+                                                {item.row
+                                                    ? `Fila ${item.row}: `
                                                     : ""}
+
+                                                {item.questionCode
+                                                    ? `${item.questionCode}${item.question
+                                                        ? ` (${item.question})`
+                                                        : ""
+                                                    }: `
+                                                    : ""}
+
                                                 {item.reason}
                                             </li>
                                         ))}

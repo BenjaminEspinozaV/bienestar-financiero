@@ -930,14 +930,7 @@ function obtenerUsuarioId(req) {
  */
 async function obtenerEstadoCierreAdmin(req, res) {
   try {
-    const branchId = obtenerBranchId(req);
     const quarter = String(req.query.quarter || "").trim().toUpperCase();
-
-    if (!Number.isInteger(branchId) || branchId <= 0) {
-      return res.status(400).json({
-        message: "El usuario no tiene una sede válida asignada."
-      });
-    }
 
     if (!validarFormatoQuarter(quarter)) {
       return res.status(400).json({
@@ -947,31 +940,28 @@ async function obtenerEstadoCierreAdmin(req, res) {
 
     const [rows] = await db.execute(
       `SELECT
-        COUNT(DISTINCT i.id) AS totalRegistros,
-        COALESCE(MAX(i.surveyGoal), 0) AS surveyGoal,
-
-        COUNT(DISTINCT CASE
+          COUNT(DISTINCT i.id) AS totalRegistros,
+          COALESCE(MAX(i.surveyGoal), 0) AS surveyGoal,
+          COUNT(DISTINCT CASE
             WHEN r.icaScore IS NOT NULL THEN r.id
-        END) AS totalInterviews,
-
-        COUNT(DISTINCT CASE
+          END) AS totalInterviews,
+          COUNT(DISTINCT CASE
             WHEN i.closureStatus = 'CERRADO' THEN i.id
-        END) AS registrosCerrados,
-
-        MAX(i.closureApprovedAt) AS closedAt,
-        MAX(i.closureApprovedBy) AS closedById
-
-     FROM icadata i
-     INNER JOIN commune c ON c.id = i.Commune_id
-     LEFT JOIN respondent r ON r.fkIcaData = i.id
-     WHERE c.Branch_id = ?
-       AND i.quarter = ?`,
-      [branchId, quarter]
+          END) AS registrosCerrados,
+          MAX(i.closureApprovedAt) AS closedAt,
+          MAX(i.closureApprovedBy) AS closedById
+       FROM icadata i
+       INNER JOIN commune c ON c.id = i.Commune_id
+       LEFT JOIN respondent r ON r.fkIcaData = i.id
+       WHERE i.quarter = ?`,
+      [quarter]
     );
 
     const row = rows[0];
+    const totalRegistros = Number(row.totalRegistros || 0);
+    const registrosCerrados = Number(row.registrosCerrados || 0);
 
-    if (!row || Number(row.totalRegistros) === 0) {
+    if (totalRegistros === 0) {
       return res.json({
         state: {
           quarter,
@@ -986,26 +976,18 @@ async function obtenerEstadoCierreAdmin(req, res) {
 
     const [closedByRows] = row.closedById
       ? await db.execute(
-        `SELECT names, surnames
-         FROM users
-         WHERE id = ?
-         LIMIT 1`,
-        [row.closedById]
-      )
+          `SELECT names, surnames
+           FROM users
+           WHERE id = ?
+           LIMIT 1`,
+          [row.closedById]
+        )
       : [[]];
-
-    const totalRegistros = Number(row.totalRegistros);
-    const registrosCerrados = Number(row.registrosCerrados || 0);
-
-    const status =
-      registrosCerrados === totalRegistros
-        ? "CLOSED"
-        : "OPEN";
 
     return res.json({
       state: {
         quarter,
-        status,
+        status: registrosCerrados === totalRegistros ? "CLOSED" : "OPEN",
         totalInterviews: Number(row.totalInterviews || 0),
         surveyGoal: Number(row.surveyGoal || 0),
         closedAt: row.closedAt || null,
@@ -1014,6 +996,7 @@ async function obtenerEstadoCierreAdmin(req, res) {
           : null
       }
     });
+
   } catch (error) {
     console.error("Error consultando estado de cierre ICA:", error);
 
@@ -1028,15 +1011,8 @@ async function cambiarEstadoTrimestre(req, res, nuevoEstado) {
   let connection;
 
   try {
-    const branchId = obtenerBranchId(req);
     const userId = obtenerUsuarioId(req);
     const quarter = String(req.body.quarter || "").trim().toUpperCase();
-
-    if (!Number.isInteger(branchId) || branchId <= 0) {
-      return res.status(400).json({
-        message: "El usuario no tiene una sede válida asignada."
-      });
-    }
 
     if (!Number.isInteger(userId) || userId <= 0) {
       return res.status(401).json({
@@ -1062,31 +1038,33 @@ async function cambiarEstadoTrimestre(req, res, nuevoEstado) {
     connection = await db.getConnection();
     await connection.beginTransaction();
 
-    // Bloqueamos los registros ICA del trimestre y sede seleccionados.
+    // Bloquear registros de todas las sedes para ese trimestre.
     const [records] = await connection.execute(
-      `SELECT i.id, i.closureStatus
-             FROM icadata i
-             INNER JOIN commune c ON c.id = i.Commune_id
-             WHERE c.Branch_id = ?
-               AND i.quarter = ?
-             FOR UPDATE`,
-      [branchId, quarter]
+      `SELECT
+          i.id,
+          i.closureStatus,
+          c.Branch_id AS branchId
+       FROM icadata i
+       INNER JOIN commune c ON c.id = i.Commune_id
+       WHERE i.quarter = ?
+       FOR UPDATE`,
+      [quarter]
     );
 
     if (records.length === 0) {
       await connection.rollback();
 
       return res.status(404).json({
-        message: "No existen registros ICA para ese trimestre en tu sede."
+        message: "No existen registros ICA para ese trimestre en ninguna sede."
       });
     }
 
     const allClosed = records.every(
-      (record) => record.closureStatus === "CERRADO"
+      record => record.closureStatus === "CERRADO"
     );
 
     const allOpen = records.every(
-      (record) =>
+      record =>
         !record.closureStatus ||
         record.closureStatus === "ABIERTO" ||
         record.closureStatus === "RECHAZADO"
@@ -1096,7 +1074,7 @@ async function cambiarEstadoTrimestre(req, res, nuevoEstado) {
       await connection.rollback();
 
       return res.status(409).json({
-        message: "El trimestre ya está cerrado."
+        message: "El trimestre ya está cerrado en todas las sedes."
       });
     }
 
@@ -1104,90 +1082,139 @@ async function cambiarEstadoTrimestre(req, res, nuevoEstado) {
       await connection.rollback();
 
       return res.status(409).json({
-        message: "El trimestre ya está abierto."
+        message: "El trimestre ya está abierto en todas las sedes."
       });
     }
 
-    // Total de entrevistas contabilizadas para el historial.
+    // Agrupar los registros por sede.
+    const branchMap = new Map();
+
+    for (const record of records) {
+      const branchId = Number(record.branchId);
+
+      if (!branchMap.has(branchId)) {
+        branchMap.set(branchId, {
+          records: [],
+          allClosed: true,
+          allOpen: true
+        });
+      }
+
+      const branch = branchMap.get(branchId);
+      branch.records.push(record);
+
+      if (record.closureStatus !== "CERRADO") {
+        branch.allClosed = false;
+      }
+
+      if (
+        record.closureStatus &&
+        !["ABIERTO", "RECHAZADO"].includes(record.closureStatus)
+      ) {
+        branch.allOpen = false;
+      }
+    }
+
+    // Contar entrevistas por sede.
     const [countRows] = await connection.execute(
-      `SELECT COUNT(DISTINCT r.id) AS totalInterviews
-             FROM icadata i
-             INNER JOIN commune c ON c.id = i.Commune_id
-             LEFT JOIN respondent r ON r.fkIcaData = i.id
-             WHERE c.Branch_id = ?
-               AND i.quarter = ?
-               AND r.icaScore IS NOT NULL`,
-      [branchId, quarter]
+      `SELECT
+          c.Branch_id AS branchId,
+          COUNT(DISTINCT r.id) AS totalInterviews
+       FROM icadata i
+       INNER JOIN commune c ON c.id = i.Commune_id
+       LEFT JOIN respondent r ON r.fkIcaData = i.id
+       WHERE i.quarter = ?
+         AND r.icaScore IS NOT NULL
+       GROUP BY c.Branch_id`,
+      [quarter]
     );
 
-    const surveyCount = Number(countRows[0]?.totalInterviews || 0);
-    const previousStatus = allClosed ? "CLOSED" : "OPEN";
-    const newStatus = isClosing ? "CLOSED" : "OPEN";
+    const countMap = new Map(
+      countRows.map(row => [
+        Number(row.branchId),
+        Number(row.totalInterviews || 0)
+      ])
+    );
 
+    // Actualizar todos los registros del trimestre.
     if (isClosing) {
       await connection.execute(
         `UPDATE icadata i
-                 INNER JOIN commune c ON c.id = i.Commune_id
-                 SET
-                    i.closureStatus = 'CERRADO',
-                    i.closureApprovedBy = ?,
-                    i.closureApprovedAt = NOW()
-                 WHERE c.Branch_id = ?
-                   AND i.quarter = ?`,
-        [userId, branchId, quarter]
+         INNER JOIN commune c ON c.id = i.Commune_id
+         SET
+           i.closureStatus = 'CERRADO',
+           i.closureApprovedBy = ?,
+           i.closureApprovedAt = NOW()
+         WHERE i.quarter = ?`,
+        [userId, quarter]
       );
     } else {
       await connection.execute(
         `UPDATE icadata i
-                 INNER JOIN commune c ON c.id = i.Commune_id
-                 SET
-                    i.closureStatus = 'ABIERTO',
-                    i.closureRequestedBy = NULL,
-                    i.closureRequestedAt = NULL,
-                    i.closureApprovedBy = NULL,
-                    i.closureApprovedAt = NULL
-                 WHERE c.Branch_id = ?
-                   AND i.quarter = ?`,
-        [branchId, quarter]
+         INNER JOIN commune c ON c.id = i.Commune_id
+         SET
+           i.closureStatus = 'ABIERTO',
+           i.closureRequestedBy = NULL,
+           i.closureRequestedAt = NULL,
+           i.closureApprovedBy = NULL,
+           i.closureApprovedAt = NULL
+         WHERE i.quarter = ?`,
+        [quarter]
       );
     }
 
-    // Registrar el cierre o la reapertura para auditoría.
-    await connection.execute(
-      `INSERT INTO ica_closure_audit (
-                branchId,
-                quarter,
-                action,
-                previousStatus,
-                newStatus,
-                adminId,
-                justification,
-                surveyCount
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        branchId,
-        quarter,
-        isClosing ? "CLOSE" : "REOPEN",
-        previousStatus,
-        newStatus,
-        userId,
-        isClosing ? null : justification,
-        surveyCount
-      ]
-    );
+    // Registrar auditoría individual por cada sede.
+    for (const [branchId, branch] of branchMap.entries()) {
+      const previousStatus = branch.allClosed
+        ? "CLOSED"
+        : branch.allOpen
+          ? "OPEN"
+          : "MIXED";
+
+      const newStatus = isClosing ? "CLOSED" : "OPEN";
+      const surveyCount = countMap.get(branchId) || 0;
+
+      await connection.execute(
+        `INSERT INTO ica_closure_audit (
+          branchId,
+          quarter,
+          action,
+          previousStatus,
+          newStatus,
+          adminId,
+          justification,
+          surveyCount
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          branchId,
+          quarter,
+          isClosing ? "CLOSE" : "REOPEN",
+          previousStatus,
+          newStatus,
+          userId,
+          isClosing ? null : justification,
+          surveyCount
+        ]
+      );
+    }
 
     await connection.commit();
 
     return res.json({
       message: isClosing
-        ? `El trimestre ${quarter} se cerró correctamente.`
-        : `El trimestre ${quarter} se reabrió correctamente.`,
+        ? `El trimestre ${quarter} se cerró correctamente en todas las sedes.`
+        : `El trimestre ${quarter} se reabrió correctamente en todas las sedes.`,
       state: {
         quarter,
         status: isClosing ? "CLOSED" : "OPEN",
-        totalInterviews: surveyCount
+        totalBranches: branchMap.size,
+        totalInterviews: countRows.reduce(
+          (total, row) => total + Number(row.totalInterviews || 0),
+          0
+        )
       }
     });
+
   } catch (error) {
     if (connection) {
       try {
@@ -1202,6 +1229,7 @@ async function cambiarEstadoTrimestre(req, res, nuevoEstado) {
     return res.status(500).json({
       message: "Error interno al cambiar el estado del trimestre."
     });
+
   } finally {
     if (connection) {
       connection.release();
@@ -1219,14 +1247,7 @@ async function reabrirTrimestre(req, res) {
 
 async function obtenerHistorialCierre(req, res) {
   try {
-    const branchId = obtenerBranchId(req);
     const quarter = String(req.query.quarter || "").trim().toUpperCase();
-
-    if (!Number.isInteger(branchId) || branchId <= 0) {
-      return res.status(400).json({
-        message: "El usuario no tiene una sede válida asignada."
-      });
-    }
 
     if (!validarFormatoQuarter(quarter)) {
       return res.status(400).json({
@@ -1236,25 +1257,25 @@ async function obtenerHistorialCierre(req, res) {
 
     const [history] = await db.execute(
       `SELECT
-                a.id,
-                a.branchId,
-                a.quarter,
-                a.action,
-                a.previousStatus,
-                a.newStatus,
-                a.justification,
-                a.surveyCount,
-                a.actedAt,
-                TRIM(CONCAT(u.names, ' ', u.surnames)) AS adminName
-             FROM ica_closure_audit a
-             LEFT JOIN users u ON u.id = a.adminId
-             WHERE a.branchId = ?
-               AND a.quarter = ?
-             ORDER BY a.actedAt DESC, a.id DESC`,
-      [branchId, quarter]
+          a.id,
+          a.branchId,
+          a.quarter,
+          a.action,
+          a.previousStatus,
+          a.newStatus,
+          a.justification,
+          a.surveyCount,
+          a.actedAt,
+          TRIM(CONCAT(u.names, ' ', u.surnames)) AS adminName
+       FROM ica_closure_audit a
+       LEFT JOIN users u ON u.id = a.adminId
+       WHERE a.quarter = ?
+       ORDER BY a.actedAt DESC, a.id DESC`,
+      [quarter]
     );
 
     return res.json({ history });
+
   } catch (error) {
     console.error("Error consultando historial de cierre ICA:", error);
 

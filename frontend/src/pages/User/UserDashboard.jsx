@@ -1,5 +1,7 @@
+
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+
 import CreateSupervisorForm from "../../components/userComponents/CreateSupervisorForm";
 import CreateSurveyorForm from "../../components/userComponents/CreateSurveyorForm";
 import ProfilePanel from "../../components/userComponents/ProfilePanel";
@@ -9,6 +11,7 @@ import New_interview from "../../components/userComponents/New_interview";
 import MyInterviews from "../../components/userComponents/MyInterviews";
 import ClosingStatus from "../../components/userComponents/ClosingStatus";
 import ClosingRequests from "../../components/userComponents/ClosingRequests";
+
 import {
   Users,
   CalendarDays,
@@ -16,27 +19,35 @@ import {
   ClipboardList,
   Plus,
   Building2,
+  CalendarRange,
+  CalendarClock,
+  FileSpreadsheet,
 } from "lucide-react";
+
 import {
   getUsers,
-  getCurrentUser,
   getSurveyors,
 } from "../../services/userService";
+
 import { getBranches } from "../../services/branchService";
+
 import EventForm from "../../components/EventsComponents/EventForm";
 import EventTable from "../../components/EventsComponents/EventTable";
+
 import {
   getEvents,
   createEvent,
   updateEvent,
   deleteEvent,
 } from "../../services/eventService";
+
 import Header from "../../components/Header";
 import Footer from "../../components/Footer";
 import ImportarICA from "./ImportarICA";
 import PrivateSectorUpload from "../PrivateSectorUpload/PrivateSectorUpload";
 import PrivateSectorSurveyUpload from "../../components/userComponents/PrivateSectorSurveyUpload";
 import PrivateSectorSurveySemesterAdmin from "../../components/userComponents/PrivateSectorSurveySemesterAdmin";
+
 import { getPrivateSectorSurveyResults } from "../../services/privateSectorSurveyResultsService";
 import { getPrivateSectorSurveyImportHistory } from "../../services/privateSectorSurveyImportHistoryService";
 import { getPrivateSectorSurveySemesterStatus } from "../../services/privateSectorSurveySemesterService";
@@ -49,19 +60,33 @@ function isActiveStatus(status) {
 
 function UserDashboard() {
   const navigate = useNavigate();
-  const [currentUser, setCurrentUser] = useState(null);
-  const [sessionLoading, setSessionLoading] = useState(true);
+
+  // 1. Obtener el usuario que ProtectedRoute ya validó
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user")) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  // No se vuelve a verificar la sesión aquí
+  const [sessionLoading] = useState(false);
+
   const [users, setUsers] = useState([]);
   const [branches, setBranches] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showCreateSurveyorForm, setShowCreateSurveyorForm] = useState(false);
   const [surveyors, setSurveyors] = useState([]);
   const [refreshData, setRefreshData] = useState(0);
+
   const [events, setEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
+
   const [surveyorSection, setSurveyorSection] = useState("ica");
   const [surveyorSpeResults, setSurveyorSpeResults] = useState(null);
   const [surveyorSpeSemester, setSurveyorSpeSemester] = useState("");
@@ -71,13 +96,37 @@ function UserDashboard() {
   const [surveyorSpeHistoryLoading, setSurveyorSpeHistoryLoading] = useState(false);
   const [surveyorSpeHistoryError, setSurveyorSpeHistoryError] = useState("");
   const [surveyorSpeSemesterStatus, setSurveyorSpeSemesterStatus] = useState(null);
+
+  // 2. Identificar el rol del usuario
   const role = String(currentUser?.role || "").toUpperCase();
+
   const isAdmin = role === "ADMIN";
   const isSupervisor = role === "SUPERVISOR";
   const isSurveyor = role === "SURVEYOR";
+
   const hasBranch = Boolean(currentUser?.branchId);
   const esSedeICA = Number(currentUser?.branchId) === 1;
-  const [activeTab, setActiveTab] = useState("inicio");
+
+  // 3. Seleccionar pestaña inicial según el rol
+  const [activeTab, setActiveTab] = useState(() => {
+    const userRole = String(currentUser?.role || "").toUpperCase();
+
+    if (userRole === "ADMIN") {
+      return "supervisores";
+    }
+
+    if (userRole === "SUPERVISOR") {
+      return currentUser?.branchId ? "encuestadores" : "inicio";
+    }
+
+    if (userRole === "SURVEYOR") {
+      return currentUser?.branchId ? "entrevistas" : "inicio";
+    }
+
+    return "inicio";
+  });
+
+  // 4. Cargar historial de importaciones SPE
   const loadSurveyorSpeImportHistory = useCallback(async (semester) => {
     if (!semester) {
       setSurveyorSpeImportHistory([]);
@@ -92,14 +141,20 @@ function UserDashboard() {
       const imports = await getPrivateSectorSurveyImportHistory(semester);
       setSurveyorSpeImportHistory(imports);
     } catch (loadError) {
-      console.error("Error cargando el historial de importaciones SPE:", loadError);
+      console.error(
+        "Error cargando el historial de importaciones SPE:",
+        loadError
+      );
+
       setSurveyorSpeHistoryError(
-        loadError.message || "No se pudo cargar el historial de encuestas SPE.",
+        loadError.message || "No se pudo cargar el historial de encuestas SPE."
       );
     } finally {
       setSurveyorSpeHistoryLoading(false);
     }
   }, []);
+
+  // 5. Cargar resultados SPE
   const loadSurveyorSpeResults = useCallback(async (semester = "") => {
     setSurveyorSpeLoading(true);
     setSurveyorSpeError("");
@@ -107,112 +162,47 @@ function UserDashboard() {
     try {
       const results = await getPrivateSectorSurveyResults(semester);
       const selectedSemester = results.semester || semester;
+
       setSurveyorSpeResults(results);
       setSurveyorSpeSemester(selectedSemester);
+
       if (selectedSemester) {
         try {
-          const status = await getPrivateSectorSurveySemesterStatus(selectedSemester);
+          const status =
+            await getPrivateSectorSurveySemesterStatus(selectedSemester);
+
           setSurveyorSpeSemesterStatus(status);
         } catch (statusError) {
-          console.error("Error consultando el estado del semestre SPE:", statusError);
+          console.error(
+            "Error consultando el estado del semestre SPE:",
+            statusError
+          );
+
           setSurveyorSpeSemesterStatus(null);
         }
       } else {
         setSurveyorSpeSemesterStatus(null);
       }
+
       await loadSurveyorSpeImportHistory(selectedSemester);
     } catch (loadError) {
       console.error("Error cargando el resumen de encuestas SPE:", loadError);
+
       setSurveyorSpeError(
-        loadError.message || "No se pudo cargar el resumen de encuestas SPE.",
+        loadError.message || "No se pudo cargar el resumen de encuestas SPE."
       );
     } finally {
       setSurveyorSpeLoading(false);
     }
   }, [loadSurveyorSpeImportHistory]);
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadCurrentUser() {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        localStorage.removeItem("user");
-        navigate("/login", { replace: true });
-        return;
-      }
-
-      try {
-        setSessionLoading(true);
-
-        const user = await getCurrentUser();
-
-        if (!mounted) {
-          return;
-        }
-
-        localStorage.setItem("user", JSON.stringify(user));
-        setCurrentUser(user);
-
-        const userRole = String(user.role || "").toUpperCase();
-
-        if (userRole === "ADMIN") {
-          setActiveTab("supervisores");
-        } else if (userRole === "SUPERVISOR") {
-          setActiveTab(user.branchId ? "encuestadores" : "inicio");
-        } else if (userRole === "SURVEYOR") {
-          setActiveTab(user.branchId ? "entrevistas" : "inicio");
-        }
-      } catch (error) {
-        console.error("Error validando usuario:", error);
-
-        if (mounted) {
-          setError(error.message || "No se pudo validar la sesión.");
-        }
-      } finally {
-        if (mounted) {
-          setSessionLoading(false);
-        }
-      }
-    }
-
-    loadCurrentUser();
-    async function refreshCurrentUser() {
-      try {
-        const user = await getCurrentUser();
-
-        if (!mounted) {
-          return;
-        }
-
-        const usuarioActual = JSON.parse(localStorage.getItem("user"));
-
-        if (
-          !usuarioActual ||
-          usuarioActual.id !== user.id ||
-          usuarioActual.branchId !== user.branchId ||
-          usuarioActual.role !== user.role
-        ) {
-          localStorage.setItem("user", JSON.stringify(user));
-          setCurrentUser(user);
-        }
-      } catch (error) {
-        console.error("Error actualizando sesión:", error);
-      }
-    }
-
-    window.addEventListener("focus", refreshCurrentUser);
-
-    return () => {
-      mounted = false;
-      window.removeEventListener("focus", refreshCurrentUser);
-    };
-  }, [navigate]);
+  // 6. Cargar usuarios y sucursales para el administrador
   useEffect(() => {
     if (!currentUser || !isAdmin) {
       return;
     }
+
+    let mounted = true;
 
     async function loadAdminData() {
       try {
@@ -223,6 +213,8 @@ function UserDashboard() {
           getUsers(),
           getBranches(),
         ]);
+
+        if (!mounted) return;
 
         setUsers(usersData);
         setBranches(branchesData);
@@ -241,23 +233,36 @@ function UserDashboard() {
           return;
         }
 
-        setError(message);
+        if (mounted) {
+          setError(message);
+        }
       } finally {
-        setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     }
 
     loadAdminData();
+
+    return () => {
+      mounted = false;
+    };
   }, [currentUser, isAdmin, navigate, refreshData]);
+
+  // 7. Obtener supervisores
   const supervisors = useMemo(() => {
     return users.filter(
-      (user) => String(user.role).toUpperCase() === "SUPERVISOR",
+      (user) => String(user.role).toUpperCase() === "SUPERVISOR"
     );
   }, [users]);
+
+  // 8. Asociar sucursales a cada supervisor
   const supervisorsWithBranches = useMemo(() => {
     return supervisors.map((supervisor) => {
       const assignedBranches = branches.filter(
-        (branch) => Number(branch.managedBy) === Number(supervisor.id),
+        (branch) =>
+          Number(branch.managedBy) === Number(supervisor.id)
       );
 
       return {
@@ -266,11 +271,13 @@ function UserDashboard() {
       };
     });
   }, [supervisors, branches]);
+
   const totalSupervisors = supervisors.length;
 
   const activeSupervisors = supervisors.filter((user) =>
-    isActiveStatus(user.status),
+    isActiveStatus(user.status)
   ).length;
+
 
   const inactiveSupervisors = totalSupervisors - activeSupervisors;
 
@@ -417,11 +424,6 @@ function UserDashboard() {
     }
   };
 
-  /*
-   * =========================================
-   * EDITAR EVENTO
-   * =========================================
-   */
   const handleEventEdit = (event) => {
     setEditingEvent(event);
 
@@ -431,11 +433,6 @@ function UserDashboard() {
     });
   };
 
-  /*
-   * =========================================
-   * ACTUALIZAR EVENTO
-   * =========================================
-   */
   const handleEventUpdated = async (id, eventData) => {
     try {
       const updatedEvent = await updateEvent(id, eventData);
@@ -450,21 +447,9 @@ function UserDashboard() {
       alert(error.message);
     }
   };
-
-  /*
-   * =========================================
-   * CANCELAR EDICIÓN
-   * =========================================
-   */
   const handleCancelEdit = () => {
     setEditingEvent(null);
   };
-
-  /*
-   * =========================================
-   * CERRAR SESIÓN
-   * =========================================
-   */
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -472,11 +457,6 @@ function UserDashboard() {
     navigate("/login", { replace: true });
   };
 
-  /*
-   * =========================================
-   * CARGANDO SESIÓN
-   * =========================================
-   */
   if (sessionLoading) {
     return (
       <>
@@ -493,11 +473,6 @@ function UserDashboard() {
     );
   }
 
-  /*
-   * =========================================
-   * ERROR
-   * =========================================
-   */
   if (error && !currentUser) {
     return (
       <>
@@ -514,36 +489,23 @@ function UserDashboard() {
     );
   }
 
-  /*
-   * =========================================
-   * RENDER
-   * =========================================
-   */
   return (
     <>
       <Header />
 
       <main className="dashboard-page">
         <div className="dashboard-container">
-          {/* =====================================
-              ADMIN CARGANDO
-          ===================================== */}
+
           {loading && isAdmin && (
             <p className="dashboard-loading">Cargando información...</p>
           )}
 
-          {/* =====================================
-              ADMIN ERROR
-          ===================================== */}
           {!loading && error && isAdmin && (
             <div className="dashboard-error">{error}</div>
           )}
 
           {(!isAdmin || !loading) && !error && currentUser && (
             <>
-              {/* =================================
-                  CABECERA
-              ================================= */}
               <section className="dashboard-header">
                 <div>
                   <span className="dashboard-eyebrow">
@@ -667,7 +629,7 @@ function UserDashboard() {
 
 
 
-                {!isAdmin && (isSupervisor || isSurveyor) && (
+                {!isAdmin && (isSurveyor) && (
                   <button
                     className={`dashboard-tab ${activeTab === "nueva-entrevista-spe" ? "active" : ""
                       }`}
@@ -698,10 +660,23 @@ function UserDashboard() {
                     type="button"
                     onClick={() => setActiveTab("spe-semesters")}
                   >
-                    <Building2 size={18} />
+                    <CalendarRange size={18} />
                     <span>Control de semestres SPE</span>
                   </button>
                 )}
+
+                {isAdmin && (
+                  <button
+                    className={`dashboard-tab ${activeTab === "ica-quarters" ? "active" : ""
+                      }`}
+                    type="button"
+                    onClick={() => setActiveTab("ica-quarters")}
+                  >
+                    <CalendarClock size={18} />
+                    <span>Control de trimestre ICA</span>
+                  </button>
+                )}
+
               </div>
 
               {isAdmin && activeTab === "private-sector" && (
@@ -716,10 +691,9 @@ function UserDashboard() {
                 && activeTab === "nueva-entrevista-spe" && (
                   <PrivateSectorSurveyUpload />
                 )}
-
-              {/* =========================
-    SUPERVISOR SIN SEDE
-========================= */}
+              {isAdmin && activeTab === "ica-quarters" && (
+                <ClosingRequests />
+              )}
 
               {isSupervisor && !hasBranch && (
                 <section className="supervisor-welcome">
@@ -834,8 +808,6 @@ function UserDashboard() {
                 activeTab === "ica" && (
                   <>
                     <ImportarICA />
-
-                    {isSupervisor && hasBranch && <ClosingRequests />}
                   </>
                 )}
 
