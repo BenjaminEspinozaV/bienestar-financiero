@@ -8,6 +8,13 @@ import {
 
 import "./userManagement.css";
 
+const validarNombre = (valor) => {
+    const nombre = valor.trim();
+
+    const regex = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '\u2019-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/;
+
+    return regex.test(nombre);
+};
 function UserManagementForm({
     user = null,
     branches = [],
@@ -93,6 +100,7 @@ function UserManagementForm({
                             : null
         };
 
+        // Validar campos obligatorios
         if (
             !payload.names ||
             !payload.surnames ||
@@ -104,6 +112,23 @@ function UserManagementForm({
             return;
         }
 
+        // Validar formato de nombres
+        if (!validarNombre(payload.names)) {
+            setError(
+                "El nombre contiene caracteres no permitidos. Utiliza únicamente letras, espacios, guiones o apóstrofes."
+            );
+            return;
+        }
+
+        // Validar formato de apellidos
+        if (!validarNombre(payload.surnames)) {
+            setError(
+                "Los apellidos contienen caracteres no permitidos. Utiliza únicamente letras, espacios, guiones o apóstrofes."
+            );
+            return;
+        }
+
+        // Validar asignación de sede
         if (
             role === "SURVEYOR" &&
             !supervisorScope &&
@@ -133,6 +158,7 @@ function UserManagementForm({
             if (onSuccess) {
                 await onSuccess();
             }
+
         } catch (requestError) {
             setError(
                 requestError.message ||
@@ -229,11 +255,16 @@ function UserManagementForm({
                         <input
                             id="managed-user-names"
                             name="names"
+                            type="text"
                             value={form.names}
                             onChange={handleChange}
                             autoComplete="given-name"
                             disabled={loading}
                             required
+                            maxLength={60}
+                            pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+([ '\u2019-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*"
+                            title="Ingresa únicamente letras, espacios, guiones o apóstrofes."
+                            placeholder="Ej. María José"
                         />
                     </div>
 
@@ -245,11 +276,16 @@ function UserManagementForm({
                         <input
                             id="managed-user-surnames"
                             name="surnames"
+                            type="text"
                             value={form.surnames}
                             onChange={handleChange}
                             autoComplete="family-name"
                             disabled={loading}
                             required
+                            maxLength={60}
+                            pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+([ '\u2019-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*"
+                            title="Ingresa únicamente letras, espacios, guiones o apóstrofes."
+                            placeholder="Ej. Muñoz Pérez"
                         />
                     </div>
 

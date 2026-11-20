@@ -385,6 +385,7 @@ function ImportarICA() {
     cantidadICA > 0 ? (sumaICA / cantidadICA).toFixed(2) : "0.00";
 
   const guardarDatosManuales = async () => {
+    // 1. Validar que exista una fecha
     if (!fechaMedicion) {
       Swal.fire({
         icon: "warning",
@@ -404,6 +405,29 @@ function ImportarICA() {
       return;
     }
 
+    // 2. Validar que no sea una fecha futura
+    const hoy = new Date().toLocaleDateString("en-CA");
+
+    if (fechaMedicion > hoy) {
+      Swal.fire({
+        icon: "warning",
+        title: "Fecha no válida",
+        text: "No puedes registrar mediciones con fechas futuras. Selecciona una fecha actual o pasada.",
+        background: "#050c1c",
+        color: "#f8fafc",
+        confirmButtonText: "Aceptar",
+        confirmButtonColor: "#22d3ee",
+        customClass: {
+          popup: "ica-swal-popup",
+          title: "ica-swal-title",
+          confirmButton: "ica-swal-button",
+        },
+      });
+
+      return;
+    }
+
+    // 3. Mostrar carga
     Swal.fire({
       title: "Guardando datos...",
       text: "Por favor espera mientras se guardan los datos ICA.",
@@ -611,15 +635,6 @@ function ImportarICA() {
                   </select>
                 </div>
 
-                <div className="upload-field">
-                  <label>GESTIÓN</label>
-
-                  <input
-                    type="number"
-                    value={gestion}
-                    onChange={(e) => setGestion(e.target.value)}
-                  />
-                </div>
 
                 <div className="upload-field">
                   <label>FECHA DE MEDICIÓN</label>
@@ -627,6 +642,7 @@ function ImportarICA() {
                   <input
                     type="date"
                     value={fechaMedicion}
+                    max={new Date().toLocaleDateString("en-CA")}
                     onChange={(e) => setFechaMedicion(e.target.value)}
                   />
                 </div>

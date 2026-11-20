@@ -1,0 +1,2056 @@
+[1mdiff --git a/backend/controllers/datosAbiertosController.js b/backend/controllers/datosAbiertosController.js[m
+[1mindex f383b8e..c6e3bdd 100644[m
+[1m--- a/backend/controllers/datosAbiertosController.js[m
+[1m+++ b/backend/controllers/datosAbiertosController.js[m
+[36m@@ -1,8 +1,4 @@[m
+ const db = require("../config/db");[m
+[31m-const {[m
+[31m-    createSurveyCsv,[m
+[31m-    getOfficialSurveyCsvDefinition[m
+[31m-} = require("../services/privateSectorSurveyCsv");[m
+ [m
+ const datasetDefinitions = {[m
+     "sector-privado": {[m
+[36m@@ -234,117 +230,4 @@[m [masync function downloadDataset(req, res) {[m
+     }[m
+ }[m
+ [m
+[31m-function normalizeSurveySemester(value) {[m
+[31m-    const semester = String(value || "").trim().toUpperCase().replace(/\s+/g, " ");[m
+[31m-[m
+[31m-    if (!/^S[12] \d{4}$/.test(semester)) {[m
+[31m-        const error = new Error("El semestre debe tener el formato S1 2026 o S2 2026.");[m
+[31m-        error.statusCode = 400;[m
+[31m-        throw error;[m
+[31m-    }[m
+[31m-[m
+[31m-    return semester;[m
+[31m-}[m
+[31m-[m
+[31m-async function getSurveySemesters(req, res) {[m
+[31m-    try {[m
+[31m-        const [rows] = await db.query(`[m
+[31m-            SELECT semester, COUNT(*) AS surveyCount[m
+[31m-            FROM privatesectorRespondents[m
+[31m-            GROUP BY semester[m
+[31m-            ORDER BY[m
+[31m-                CAST(SUBSTRING_INDEX(semester, ' ', -1) AS UNSIGNED) DESC,[m
+[31m-                CAST(SUBSTRING(semester, 2, 1) AS UNSIGNED) DESC[m
+[31m-        `);[m
+[31m-[m
+[31m-        return res.json(rows);[m
+[31m-    } catch (error) {[m
+[31m-        console.error("Error al consultar semestres de encuestas SPE:", error);[m
+[31m-        return res.status(500).json({[m
+[31m-            message: "No fue posible cargar los semestres de encuestas SPE."[m
+[31m-        });[m
+[31m-    }[m
+[31m-}[m
+[31m-[m
+[31m-async function downloadSurveyCsv(req, res) {[m
+[31m-    let semester;[m
+[31m-[m
+[31m-    try {[m
+[31m-        semester = normalizeSurveySemester(req.query.semester);[m
+[31m-    } catch (error) {[m
+[31m-        return res.status(error.statusCode || 400).json({[m
+[31m-            message: error.message[m
+[31m-        });[m
+[31m-    }[m
+[31m-[m
+[31m-    try {[m
+[31m-        const definition = getOfficialSurveyCsvDefinition();[m
+[31m-        const [rows] = await db.query(`[m
+[31m-            SELECT[m
+[31m-                respondent.id AS respondentId,[m
+[31m-                DATE_FORMAT(respondent.survey_date, '%Y-%m-%d') AS surveyDate,[m
+[31m-                question.question_code AS questionCode,[m
+[31m-                answer.response[m
+[31m-            FROM privatesectorRespondents respondent[m
+[31m-            LEFT JOIN privatesectorAnswers answer[m
+[31m-                ON answer.respondent_id = respondent.id[m
+[31m-            LEFT JOIN privatesectorQuestions question[m
+[31m-                ON question.id = answer.question_id[m
+[31m-            WHERE respondent.semester = ?[m
+[31m-            ORDER BY[m
+[31m-                respondent.id ASC,[m
+[31m-                CAST(SUBSTRING(question.question_code, 2) AS UNSIGNED) ASC[m
+[31m-        `, [semester]);[m
+[31m-[m
+[31m-        if (rows.length === 0) {[m
+[31m-            return res.status(404).json({[m
+[31m-                message: "No hay encuestas SPE disponibles para este semestre."[m
+[31m-            });[m
+[31m-        }[m
+[31m-[m
+[31m-        const respondentsById = new Map();[m
+[31m-        for (const row of rows) {[m
+[31m-            let respondent = respondentsById.get(row.respondentId);[m
+[31m-            if (!respondent) {[m
+[31m-                respondent = {[m
+[31m-                    id: row.respondentId,[m
+[31m-                    surveyDate: row.surveyDate || "",[m
+[31m-                    answers: new Map()[m
+[31m-                };[m
+[31m-                respondentsById.set(row.respondentId, respondent);[m
+[31m-            }[m
+[31m-[m
+[31m-            if (row.questionCode) {[m
+[31m-                respondent.answers.set(row.questionCode, row.response ?? "");[m
+[31m-            }[m
+[31m-        }[m
+[31m-[m
+[31m-        const content = createSurveyCsv([m
+[31m-            definition,[m
+[31m-            [...respondentsById.values()][m
+[31m-        );[m
+[31m-        const safeSemester = semester.replace(/\s+/g, "_");[m
+[31m-[m
+[31m-        res.setHeader("Content-Type", "text/csv; charset=utf-8");[m
+[31m-        res.setHeader([m
+[31m-            "Content-Disposition",[m
+[31m-            `attachment; filename="encuestas_spe_${safeSemester}.csv"`[m
+[31m-        );[m
+[31m-        res.setHeader("Cache-Control", "private, no-store");[m
+[31m-        res.setHeader("X-Content-Type-Options", "nosniff");[m
+[31m-[m
+[31m-        return res.send(content);[m
+[31m-    } catch (error) {[m
+[31m-        console.error("Error al generar CSV de encuestas SPE:", error);[m
+[31m-        return res.status(500).json({[m
+[31m-            message: "No fue posible generar el CSV de encuestas SPE."[m
+[31m-        });[m
+[31m-    }[m
+[31m-}[m
+[31m-[m
+[31m-module.exports = {[m
+[31m-    downloadDataset,[m
+[31m-    downloadSurveyCsv,[m
+[31m-    getDatasets,[m
+[31m-    getSurveySemesters[m
+[31m-};[m
+\ No newline at end of file[m
+[32m+[m[32mmodule.exports = { getDatasets, downloadDataset };[m
+\ No newline at end of file[m
+[1mdiff --git a/backend/controllers/icaController.js b/backend/controllers/icaController.js[m
+[1mindex 59b87d0..39170ef 100644[m
+[1m--- a/backend/controllers/icaController.js[m
+[1m+++ b/backend/controllers/icaController.js[m
+[36m@@ -4,9 +4,9 @@[m [mconst communeModel = require("../models/commune");[m
+ const icaDataModel = require("../models/icaData");[m
+ const icaGenderModel = require("../models/icaGender");[m
+ const fileModel = require("../models/file");[m
+[32m+[m[32mconst icaQuestionsModel = require("../models/icaQuestions");[m
+ const db = require("../config/db");[m
+[31m-const fs = require("fs");[m
+[31m-const path = require("path");[m
+[32m+[m
+ function obtenerQuarter(fecha) {[m
+   const año = fecha.getFullYear();[m
+   const mes = fecha.getMonth() + 1;[m
+[36m@@ -16,196 +16,293 @@[m [mfunction obtenerQuarter(fecha) {[m
+   return `${año}-Q${trimestre}`;[m
+ }[m
+ [m
+[31m-async function trimestreCerrado(branchId, quarter) {[m
+[31m-  const [filas] = await db.query([m
+[31m-    `SELECT COUNT(*) AS total[m
+[31m-     FROM icadata i[m
+[31m-     INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-     WHERE c.Branch_id = ?[m
+[31m-       AND i.quarter = ?[m
+[31m-       AND i.closureStatus = 'CERRADO'`,[m
+[31m-    [branchId, quarter],[m
+[31m-  );[m
+[31m-[m
+[31m-  return Number(filas[0].total) > 0;[m
+[31m-}[m
+[31m-[m
+[31m-function limpiarTexto(valor) {[m
+[31m-  if (valor === null || valor === undefined) {[m
+[31m-    return "";[m
+[32m+[m[32mfunction calcularICA(respuestas, preguntasBD) {[m
+[32m+[m[32m  const puntajes = {[m
+[32m+[m[32m    knowledge: [],[m
+[32m+[m[32m    education: [],[m
+[32m+[m[32m    foresight: [],[m
+[32m+[m[32m    usage: [],[m
+[32m+[m[32m    predisposition: [],[m
+[32m+[m[32m  };[m
+[32m+[m
+[32m+[m[32m  // Puntaje por alternativa, empezando desde la primera opción.[m
+[32m+[m[32m  const reglas = {[m
+[32m+[m[32m    1: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[32m+[m[32m    2: { d: "knowledge", p: [0, 100, 0, 0, 0, 0, 0] },[m
+[32m+[m[32m    3: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[32m+[m[32m    4: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[32m+[m[32m    5: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[32m+[m[32m    6: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[32m+[m[32m    7: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[32m+[m[32m    8: { d: "knowledge", p: [0, 100, 100, 0, 0, 0] },[m
+[32m+[m[32m    9: { d: "knowledge", p: [0, 0, 0, 100, 0] },[m
+[32m+[m[32m    10: { d: "knowledge", p: [0, 100, 0, 0, 0] },[m
+[32m+[m
+[32m+[m[32m    11: { d: "education", p: [0, 50, 60, 80, 100] },[m
+[32m+[m[32m    12: { d: "education", p: [0, 100, 40, 80, 0] },[m
+[32m+[m[32m    13: { d: "education", p: [40, 80, 100, 60, 0] },[m
+[32m+[m
+[32m+[m[32m    14: { d: "foresight", p: [60, 80, 100, 50, 0] },[m
+[32m+[m[32m    15: { d: "foresight", p: [0, 25, 60, 100, 30] },[m
+[32m+[m[32m    16: { d: "foresight", p: [80, 60, 40, 100, 0] },[m
+[32m+[m[32m    17: { d: "foresight", p: [0, 25, 50, 75, 100] },[m
+[32m+[m
+[32m+[m[32m    18: { d: "usage", p: [100, 0] },[m
+[32m+[m
+[32m+[m[32m    19: { d: "predisposition", p: [0, 25, 50, 75, 100] },[m
+[32m+[m[32m    20: { d: "predisposition", p: [50, 25, 50, 0, 25] },[m
+[32m+[m[32m    21: { d: "predisposition", p: [0, 25, 50, 75, 100] },[m
+[32m+[m[32m    22: { d: "predisposition", p: [0, 25, 50, 75, 100] },[m
+[32m+[m[32m    23: { d: "predisposition", p: [50, 50, 50, 50, 50] },[m
+[32m+[m[32m  };[m
+[32m+[m
+[32m+[m[32m  function normalizar(valor) {[m
+[32m+[m[32m    return String(valor)[m
+[32m+[m[32m      .normalize("NFD")[m
+[32m+[m[32m      .replace(/[\u0300-\u036f]/g, "")[m
+[32m+[m[32m      .trim()[m
+[32m+[m[32m      .toLowerCase();[m
+   }[m
+ [m
+[31m-  return String(valor).trim();[m
+[31m-}[m
+[32m+[m[32m  for (const pregunta of preguntasBD) {[m
+[32m+[m[32m    const regla = reglas[pregunta.id];[m
+[32m+[m[32m    if (!regla) continue;[m
+[32m+[m
+[32m+[m[32m    let opciones = pregunta.answers;[m
+[32m+[m
+[32m+[m[32m    if (typeof opciones === "string") {[m
+[32m+[m[32m      opciones = JSON.parse(opciones);[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    let respuesta = respuestas[pregunta.id];[m
+[32m+[m
+[32m+[m[32m    if (respuesta === undefined || respuesta === null) continue;[m
+ [m
+[32m+[m[32m    const seleccionadas = Array.isArray(respuesta) ? respuesta : [respuesta];[m
+ [m
+[31m-function obtenerNumero(valor, nombreComuna, nombreIndicador) {[m
+[31m-  if (valor === null || valor === undefined || String(valor).trim() === "") {[m
+[31m-    throw new Error([m
+[31m-      `${nombreIndicador} de la comuna ${nombreComuna} está vacío.`[m
+[32m+[m[32m    const indices = seleccionadas[m
+[32m+[m[32m      .map((valor) => {[m
+[32m+[m[32m        if ([m
+[32m+[m[32m          typeof valor === "number" &&[m
+[32m+[m[32m          valor >= 0 &&[m
+[32m+[m[32m          valor < opciones.length[m
+[32m+[m[32m        ) {[m
+[32m+[m[32m          return valor;[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        const texto = normalizar(valor);[m
+[32m+[m
+[32m+[m[32m        // También admite respuestas enviadas como índice en texto.[m
+[32m+[m[32m        if (/^\d+$/.test(texto) && Number(texto) < opciones.length) {[m
+[32m+[m[32m          return Number(texto);[m
+[32m+[m[32m        }[m
+[32m+[m
+[32m+[m[32m        return opciones.findIndex((opcion) => normalizar(opcion) === texto);[m
+[32m+[m[32m      })[m
+[32m+[m[32m      .filter((indice) => indice >= 0);[m
+[32m+[m
+[32m+[m[32m    if (indices.length === 0) continue;[m
+[32m+[m
+[32m+[m[32m    const puntuacion = Math.max([m
+[32m+[m[32m      ...indices.map((indice) => regla.p[indice] ?? 0),[m
+     );[m
+[32m+[m
+[32m+[m[32m    puntajes[regla.d].push(puntuacion);[m
+   }[m
+ [m
+[31m-  const numero = Number(valor);[m
+[32m+[m[32m  function promedio(valores) {[m
+[32m+[m[32m    if (valores.length === 0) return 0;[m
+ [m
+[31m-  if (!Number.isFinite(numero) || numero < 0 || numero > 100) {[m
+[31m-    throw new Error([m
+[31m-      `${nombreIndicador} de la comuna ${nombreComuna} debe ser un número entre 0 y 100. Valor recibido: ${valor}`[m
+[31m-    );[m
+[32m+[m[32m    return valores.reduce((total, valor) => total + valor, 0) / valores.length;[m
+   }[m
+ [m
+[31m-  return numero;[m
+[31m-}[m
+[32m+[m[32m  const knowledge = promedio(puntajes.knowledge);[m
+[32m+[m[32m  const education = promedio(puntajes.education);[m
+[32m+[m[32m  const foresight = promedio(puntajes.foresight);[m
+[32m+[m[32m  const usage = promedio(puntajes.usage);[m
+[32m+[m[32m  const predisposition = promedio(puntajes.predisposition);[m
+[32m+[m
+[32m+[m[32m  const icaScore =[m
+[32m+[m[32m    knowledge * 0.25 +[m
+[32m+[m[32m    education * 0.15 +[m
+[32m+[m[32m    foresight * 0.2 +[m
+[32m+[m[32m    usage * 0.2 +[m
+[32m+[m[32m    predisposition * 0.2;[m
+[32m+[m
+[32m+[m[32m  let result;[m
+[32m+[m
+[32m+[m[32m  if (icaScore < 40) {[m
+[32m+[m[32m    result = "Bajo";[m
+[32m+[m[32m  } else if (icaScore < 60) {[m
+[32m+[m[32m    result = "Medio";[m
+[32m+[m[32m  } else if (icaScore < 75) {[m
+[32m+[m[32m    result = "Alto";[m
+[32m+[m[32m  } else {[m
+[32m+[m[32m    result = "Óptimo";[m
+[32m+[m[32m  }[m
+ [m
+[32m+[m[32m  return {[m
+[32m+[m[32m    knowledge: Number(knowledge.toFixed(2)),[m
+[32m+[m[32m    education: Number(education.toFixed(2)),[m
+[32m+[m[32m    foresight: Number(foresight.toFixed(2)),[m
+[32m+[m[32m    usage: Number(usage.toFixed(2)),[m
+[32m+[m[32m    predisposition: Number(predisposition.toFixed(2)),[m
+[32m+[m[32m    icaScore: Number(icaScore.toFixed(2)),[m
+[32m+[m[32m    result,[m
+[32m+[m[32m  };[m
+[32m+[m[32m}[m
+ async function importarICA(req, res) {[m
+   if (!req.file) {[m
+[31m-    return res.status(400).json({ message: "Solo se permiten archivos Excel" });[m
+[32m+[m[32m    return res.status(400).json({[m
+[32m+[m[32m      message: "Solo se permiten archivos Excel",[m
+[32m+[m[32m    });[m
+   }[m
+ [m
+[31m-  let connection;[m
+   try {[m
+[31m-    const quarter = obtenerQuarter(new Date());[m
+[32m+[m[32m    const fechaMedicion = new Date();[m
+[32m+[m[32m    const quarter = obtenerQuarter(fechaMedicion);[m
+[32m+[m
+[32m+[m[32m    console.log("Fecha de medición:", fechaMedicion);[m
+[32m+[m[32m    console.log("Quarter:", quarter);[m
+     const workbook = new ExcelJS.Workbook();[m
+[32m+[m
+     await workbook.xlsx.readFile(req.file.path);[m
+[32m+[m
+     const sheet = workbook.getWorksheet(1);[m
+ [m
+     if (!sheet) {[m
+[31m-      return res.status(400).json({ message: "El archivo Excel no contiene una hoja válida" });[m
+[32m+[m[32m      return res.status(400).json({[m
+[32m+[m[32m        message: "El archivo Excel no contiene una hoja válida",[m
+[32m+[m[32m      });[m
+     }[m
+ [m
+[31m-    // FASE 1: validar y preparar todas las filas antes de escribir en la BD.[m
+[31m-    const comunasBD = await communeModel.getCommunesByBranch(1);[m
+[31m-    const filasICA = [];[m
+[31m-    const nombresProcesados = new Set();[m
+[32m+[m[32m    const comunasBD = await communeModel.getAllCommunes();[m
+[32m+[m[32m    const comunasExcel = [];[m
+ [m
+[31m-    for (let fila = 6; fila <= sheet.rowCount; fila++) {[m
+[32m+[m[32m    for (let fila = 3; fila <= sheet.rowCount; fila++) {[m
+       const row = sheet.getRow(fila);[m
+[31m-      const nombre = limpiarTexto(row.getCell(1).value);[m
+[31m-      if (!nombre) continue;[m
+ [m
+[31m-      const nombreNormalizado = nombre.toLocaleLowerCase();[m
+[31m-      if (nombresProcesados.has(nombreNormalizado)) continue;[m
+[32m+[m[32m      const nombreComuna = row.getCell(1).value;[m
+ [m
+[31m-      // Se conserva el comportamiento actual: omitir filas incompletas.[m
+[31m-      let completa = true;[m
+[31m-      for (let columna = 2; columna <= 6; columna++) {[m
+[31m-        if (limpiarTexto(row.getCell(columna).value) === "") completa = false;[m
+[32m+[m[32m      if (nombreComuna) {[m
+[32m+[m[32m        comunasExcel.push(nombreComuna.toString().trim());[m
+       }[m
+[31m-      if (!completa) continue;[m
+[31m-[m
+[31m-      const datos = {[m
+[31m-        nombre,[m
+[31m-        nombreNormalizado,[m
+[31m-        conocimiento: obtenerNumero(row.getCell(2).value, nombre, "Conocimiento técnico"),[m
+[31m-        educacion: obtenerNumero(row.getCell(3).value, nombre, "Educación aseguradora"),[m
+[31m-        prevision: obtenerNumero(row.getCell(4).value, nombre, "Actitud de previsión"),[m
+[31m-        uso: obtenerNumero(row.getCell(5).value, nombre, "Comportamiento seguro de vida"),[m
+[31m-        predisposicion: obtenerNumero(row.getCell(6).value, nombre, "Predisposición"),[m
+[31m-      };[m
+[31m-      nombresProcesados.add(nombreNormalizado);[m
+[31m-      filasICA.push(datos);[m
+     }[m
+ [m
+[31m-    if (filasICA.length === 0) {[m
+[32m+[m[32m    const comunasFaltantes = comunasBD.filter([m
+[32m+[m[32m      (comuna) => !comunasExcel.includes(comuna.name.trim()),[m
+[32m+[m[32m    );[m
+[32m+[m
+[32m+[m[32m    if (comunasFaltantes.length > 0) {[m
+       return res.status(400).json({[m
+[31m-        message: "No se encontraron filas ICA completas. Verifica las columnas A-F.",[m
+[32m+[m[32m        message:[m
+[32m+[m[32m          "El archivo Excel no contiene todas las comunas registradas en el sistema.",[m
+[32m+[m[32m        comunasFaltantes: comunasFaltantes.map((comuna) => comuna.name),[m
+       });[m
+     }[m
+ [m
+[31m-    // Validar también la tabla de género antes de comenzar a guardar.[m
+[31m-    const filasGenero = [];[m
+[31m-    for (let fila = 6; fila <= sheet.rowCount; fila++) {[m
+[31m-      const row = sheet.getRow(fila);[m
+[31m-      const nombre = limpiarTexto(row.getCell(8).value);[m
+[31m-      if (!nombre) continue;[m
+[31m-      const nombreNormalizado = nombre.toLocaleLowerCase();[m
+[31m-      if (!nombresProcesados.has(nombreNormalizado)) continue;[m
+[31m-      if (limpiarTexto(row.getCell(9).value) === "" || limpiarTexto(row.getCell(10).value) === "") continue;[m
+[31m-      filasGenero.push({[m
+[31m-        nombre,[m
+[31m-        nombreNormalizado,[m
+[31m-        hombres: obtenerNumero(row.getCell(9).value, nombre, "ICA hombres"),[m
+[31m-        mujeres: obtenerNumero(row.getCell(10).value, nombre, "ICA mujeres"),[m
+[32m+[m[32m    const comunasNoRegistradas = comunasExcel.filter([m
+[32m+[m[32m      (nombreExcel) =>[m
+[32m+[m[32m        !comunasBD.some((comuna) => comuna.name.trim() === nombreExcel),[m
+[32m+[m[32m    );[m
+[32m+[m
+[32m+[m[32m    if (comunasNoRegistradas.length > 0) {[m
+[32m+[m[32m      return res.status(400).json({[m
+[32m+[m[32m        message:[m
+[32m+[m[32m          "El archivo Excel contiene comunas que no están registradas en el sistema.",[m
+[32m+[m[32m        comunasNoRegistradas,[m
+       });[m
+     }[m
+ [m
+[31m-    connection = await db.getConnection();[m
+[31m-    await connection.beginTransaction();[m
+[32m+[m[32m    for (let fila = 3; fila <= sheet.rowCount; fila++) {[m
+[32m+[m[32m      const row = sheet.getRow(fila);[m
+[32m+[m
+[32m+[m[32m      const nombreComuna = row.getCell(1).value;[m
+[32m+[m
+[32m+[m[32m      if (!nombreComuna) {[m
+[32m+[m[32m        continue;[m
+[32m+[m[32m      }[m
+[32m+[m
+[32m+[m[32m      const conocimiento = parseFloat(row.getCell(2).value);[m
+[32m+[m
+[32m+[m[32m      const uso = parseFloat(row.getCell(3).value);[m
+[32m+[m
+[32m+[m[32m      const educacion = parseFloat(row.getCell(4).value);[m
+[32m+[m
+[32m+[m[32m      const prevision = parseFloat(row.getCell(5).value);[m
+[32m+[m
+[32m+[m[32m      const hombres = parseFloat(row.getCell(9).value);[m
+ [m
+[31m-    // FASE 2: guardar todo dentro de una sola transacción.[m
+[31m-    for (const datos of filasICA) {[m
+[31m-      let comuna = comunasBD.find([m
+[31m-        c => limpiarTexto(c.name).toLocaleLowerCase() === datos.nombreNormalizado[m
+[32m+[m[32m      const mujeres = parseFloat(row.getCell(10).value);[m
+[32m+[m
+[32m+[m[32m      const comuna = comunasBD.find([m
+[32m+[m[32m        (c) => c.name.trim() === nombreComuna.toString().trim(),[m
+       );[m
+ [m
+       if (!comuna) {[m
+[31m-        const id = await communeModel.createCommune(datos.nombre, "ACTIVO", 1, connection);[m
+[31m-        comuna = { id, name: datos.nombre, status: "ACTIVO", Branch_id: 1 };[m
+[31m-        comunasBD.push(comuna);[m
+[31m-      } else if (comuna.status !== "ACTIVO") {[m
+[31m-        await communeModel.updateCommune(comuna.id, comuna.name, "ACTIVO", comuna.Branch_id, connection);[m
+[31m-        comuna.status = "ACTIVO";[m
+[32m+[m[32m        continue;[m
+       }[m
+ [m
+[31m-      const existente = await icaDataModel.getICADataByCommuneAndQuarter(comuna.id, quarter, connection);[m
+[31m-      if (existente) {[m
+[32m+[m[32m      const registroExistente =[m
+[32m+[m[32m        await icaDataModel.getICADataByCommuneAndQuarter(comuna.id, quarter);[m
+[32m+[m[32m      if (registroExistente) {[m
+         await icaDataModel.updateICAData([m
+[31m-          existente.id, datos.conocimiento, datos.uso, datos.educacion,[m
+[31m-          datos.prevision, datos.predisposicion, connection[m
+[32m+[m[32m          registroExistente.id,[m
+[32m+[m[32m          conocimiento,[m
+[32m+[m[32m          uso,[m
+[32m+[m[32m          educacion,[m
+[32m+[m[32m          prevision,[m
+         );[m
+       } else {[m
+         await icaDataModel.createICAData([m
+[31m-          quarter, datos.conocimiento, datos.uso, datos.educacion,[m
+[31m-          datos.prevision, datos.predisposicion, comuna.id, req.user.id, connection[m
+[32m+[m[32m          quarter,[m
+[32m+[m[32m          conocimiento,[m
+[32m+[m[32m          uso,[m
+[32m+[m[32m          educacion,[m
+[32m+[m[32m          prevision,[m
+[32m+[m[32m          comuna.id,[m
+[32m+[m[32m          1,[m
+         );[m
+       }[m
+[31m-    }[m
+ [m
+[31m-    const nombresEnExcel = new Set(filasICA.map(f => f.nombreNormalizado));[m
+[31m-    for (const comuna of comunasBD) {[m
+[31m-      const estado = nombresEnExcel.has(limpiarTexto(comuna.name).toLocaleLowerCase())[m
+[31m-        ? "ACTIVO" : "INACTIVO";[m
+[31m-      await communeModel.updateCommuneStatus(comuna.id, estado, connection);[m
+[31m-      comuna.status = estado;[m
+[31m-    }[m
+[32m+[m[32m      const generoExistente =[m
+[32m+[m[32m        await icaGenderModel.getICAGenderByCommuneAndQuarter([m
+[32m+[m[32m          comuna.id,[m
+[32m+[m[32m          quarter,[m
+[32m+[m[32m        );[m
+ [m
+[31m-    for (const datos of filasGenero) {[m
+[31m-      const comuna = comunasBD.find([m
+[31m-        c => limpiarTexto(c.name).toLocaleLowerCase() === datos.nombreNormalizado[m
+[31m-      );[m
+[31m-      if (!comuna) continue;[m
+[31m-      const existente = await icaGenderModel.getICAGenderByCommuneAndQuarter(comuna.id, quarter, connection);[m
+[31m-      if (existente) {[m
+[31m-        await icaGenderModel.updateICAGender(existente.id, datos.hombres, datos.mujeres, connection);[m
+[32m+[m[32m      if (generoExistente) {[m
+[32m+[m[32m        await icaGenderModel.updateICAGender([m
+[32m+[m[32m          generoExistente.id,[m
+[32m+[m[32m          hombres,[m
+[32m+[m[32m          mujeres,[m
+[32m+[m[32m        );[m
+       } else {[m
+         await icaGenderModel.createICAGender([m
+[31m-          quarter, datos.hombres, datos.mujeres, req.user.id, comuna.id, connection[m
+[32m+[m[32m          quarter,[m
+[32m+[m[32m          hombres,[m
+[32m+[m[32m          mujeres,[m
+[32m+[m[32m          1,[m
+[32m+[m[32m          comuna.id,[m
+         );[m
+       }[m
+     }[m
+ [m
+[31m-    await connection.commit();[m
+[31m-    connection.release();[m
+[31m-    connection = null;[m
+[32m+[m[32m    await fileModel.createFile([m
+[32m+[m[32m      req.file.path,[m
+[32m+[m[32m      req.file.originalname,[m
+[32m+[m[32m      "ICA",[m
+[32m+[m[32m      req.user.id,[m
+[32m+[m[32m    );[m
+ [m
+[31m-    // El registro del archivo se hace después de confirmar los datos.[m
+[31m-    await fileModel.createFile(req.file.path, req.file.originalname, "ICA", req.user.id);[m
+[31m-    return res.json({[m
+[32m+[m[32m    res.json({[m
+       message: "Datos guardados correctamente",[m
+[31m-      quarter,[m
+[31m-      comunasProcesadas: filasICA.length,[m
+     });[m
+   } catch (error) {[m
+[31m-    if (connection) {[m
+[31m-      try { await connection.rollback(); } catch (rollbackError) {[m
+[31m-        console.error("Error al revertir importación ICA:", rollbackError);[m
+[31m-      }[m
+[31m-      connection.release();[m
+[31m-    }[m
+[31m-    console.error("ERROR AL IMPORTAR ICA:", error);[m
+[31m-    return res.status(400).json({[m
+[31m-      message: "No se pudo importar el archivo ICA. No se guardaron cambios de la transacción.",[m
+[31m-      error: error.message,[m
+[32m+[m[32m    console.error(error);[m
+[32m+[m
+[32m+[m[32m    res.status(500).json({[m
+[32m+[m[32m      message: "Error al importar archivo",[m
+     });[m
+   }[m
+ }[m
+[36m@@ -272,90 +369,93 @@[m [masync function obtenerPerfilComunas(req, res) {[m
+ }[m
+ [m
+ async function guardarDatosManuales(req, res) {[m
+[31m-  let connection;[m
+   try {[m
+     const { comunas } = req.body;[m
+[31m-    if (!Array.isArray(comunas) || comunas.length === 0) {[m
+[31m-      return res.status(400).json({ message: "No hay datos para guardar" });[m
+[32m+[m
+[32m+[m[32m    if (!comunas || comunas.length === 0) {[m
+[32m+[m[32m      return res.status(400).json({[m
+[32m+[m[32m        message: "No hay datos para guardar",[m
+[32m+[m[32m      });[m
+     }[m
+[32m+[m[32m    const fechaMedicion = new Date();[m
+[32m+[m[32m    const quarter = obtenerQuarter(fechaMedicion);[m
+ [m
+[31m-    // Validar TODAS las comunas antes de crear o modificar registros.[m
+[31m-    const comunasValidadas = [];[m
+     for (const comuna of comunas) {[m
+[31m-      const nombre = limpiarTexto(comuna.name) || "sin nombre";[m
+[31m-      if (!comuna.id && nombre === "sin nombre") {[m
+[31m-        return res.status(400).json({ message: "La comuna nueva debe tener nombre." });[m
+[31m-      }[m
+[32m+[m[32m      let communeId = comuna.id;[m
+ [m
+[31m-      const campos = [[m
+[31m-        { key: "knowledge", label: "Conocimiento" },[m
+[31m-        { key: "icaUsage", alternate: "usage", label: "Uso" },[m
+[31m-        { key: "education", label: "Educación" },[m
+[31m-        { key: "foresight", label: "Previsión" },[m
+[31m-        { key: "predisposition", label: "Predisposición" },[m
+[31m-        { key: "icaMen", label: "ICA hombres" },[m
+[31m-        { key: "icaWomen", label: "ICA mujeres" },[m
+[31m-      ];[m
+[31m-      const valores = {};[m
+[31m-      for (const campo of campos) {[m
+[31m-        const raw = comuna[campo.key] ?? (campo.alternate ? comuna[campo.alternate] : undefined);[m
+[31m-        if (raw === "" || raw === null || raw === undefined || !Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 100) {[m
+[31m-          return res.status(400).json({[m
+[31m-            message: `${campo.label} de la comuna ${nombre} debe ser un número entre 0 y 100.`,[m
+[31m-          });[m
+[32m+[m[32m      if (!communeId) {[m
+[32m+[m[32m        if (!comuna.name || comuna.name.trim() === "") {[m
+[32m+[m[32m          continue;[m
+         }[m
+[31m-        valores[campo.key] = Number(raw);[m
+[32m+[m
+[32m+[m[32m        communeId = await communeModel.createCommune(comuna.name, "ACTIVO", 1);[m
+       }[m
+[31m-      comunasValidadas.push({ ...comuna, nombre, valores });[m
+[31m-    }[m
+ [m
+[31m-    const quarter = obtenerQuarter(new Date());[m
+[31m-    connection = await db.getConnection();[m
+[31m-    await connection.beginTransaction();[m
+[32m+[m[32m      const conocimiento = Number(comuna.knowledge);[m
+[32m+[m[32m      const uso = Number(comuna.usage);[m
+[32m+[m[32m      const educacion = Number(comuna.education);[m
+[32m+[m[32m      const prevision = Number(comuna.foresight);[m
+ [m
+[31m-    for (const comuna of comunasValidadas) {[m
+[31m-      let communeId = comuna.id;[m
+[31m-      if (!communeId) {[m
+[31m-        communeId = await communeModel.createCommune(comuna.nombre, "ACTIVO", 1, connection);[m
+[31m-      }[m
+[32m+[m[32m      const registroExistente =[m
+[32m+[m[32m        await icaDataModel.getICADataByCommuneAndQuarter(communeId, quarter);[m
+ [m
+[31m-      const v = comuna.valores;[m
+[31m-      const existente = await icaDataModel.getICADataByCommuneAndQuarter(communeId, quarter, connection);[m
+[31m-      if (existente) {[m
+[32m+[m[32m      if (registroExistente) {[m
+         await icaDataModel.updateICAData([m
+[31m-          existente.id, v.knowledge, v.icaUsage, v.education,[m
+[31m-          v.foresight, v.predisposition, connection[m
+[32m+[m[32m          registroExistente.id,[m
+[32m+[m[32m          conocimiento,[m
+[32m+[m[32m          uso,[m
+[32m+[m[32m          educacion,[m
+[32m+[m[32m          prevision,[m
+         );[m
+       } else {[m
+         await icaDataModel.createICAData([m
+[31m-          quarter, v.knowledge, v.icaUsage, v.education, v.foresight,[m
+[31m-          v.predisposition, communeId, req.user?.id ?? 1, connection[m
+[32m+[m[32m          quarter,[m
+[32m+[m[32m          conocimiento,[m
+[32m+[m[32m          uso,[m
+[32m+[m[32m          educacion,[m
+[32m+[m[32m          prevision,[m
+[32m+[m[32m          communeId,[m
+[32m+[m[32m          1,[m
+         );[m
+       }[m
+ [m
+[31m-      const generoExistente = await icaGenderModel.getICAGenderByCommuneAndQuarter(communeId, quarter, connection);[m
+[32m+[m[32m      const hombres = Number(comuna.icaMen);[m
+[32m+[m[32m      const mujeres = Number(comuna.icaWomen);[m
+[32m+[m
+[32m+[m[32m      const generoExistente =[m
+[32m+[m[32m        await icaGenderModel.getICAGenderByCommuneAndQuarter([m
+[32m+[m[32m          communeId,[m
+[32m+[m[32m          quarter,[m
+[32m+[m[32m        );[m
+[32m+[m
+       if (generoExistente) {[m
+[31m-        await icaGenderModel.updateICAGender(generoExistente.id, v.icaMen, v.icaWomen, connection);[m
+[32m+[m[32m        await icaGenderModel.updateICAGender([m
+[32m+[m[32m          generoExistente.id,[m
+[32m+[m[32m          hombres,[m
+[32m+[m[32m          mujeres,[m
+[32m+[m[32m        );[m
+       } else {[m
+         await icaGenderModel.createICAGender([m
+[31m-          quarter, v.icaMen, v.icaWomen, req.user?.id ?? 1, communeId, connection[m
+[32m+[m[32m          quarter,[m
+[32m+[m[32m          hombres,[m
+[32m+[m[32m          mujeres,[m
+[32m+[m[32m          1,[m
+[32m+[m[32m          communeId,[m
+         );[m
+       }[m
+     }[m
+ [m
+[31m-    await connection.commit();[m
+[31m-    connection.release();[m
+[31m-    connection = null;[m
+[31m-    return res.json({ message: "Datos ICA guardados correctamente", quarter });[m
+[32m+[m[32m    res.json({[m
+[32m+[m[32m      message: "Datos ICA guardados correctamente",[m
+[32m+[m[32m      quarter: quarter,[m
+[32m+[m[32m    });[m
+   } catch (error) {[m
+[31m-    if (connection) {[m
+[31m-      try { await connection.rollback(); } catch (rollbackError) {[m
+[31m-        console.error("Error al revertir registro manual ICA:", rollbackError);[m
+[31m-      }[m
+[31m-      connection.release();[m
+[31m-    }[m
+     console.error("ERROR AL GUARDAR DATOS ICA:", error);[m
+[31m-    return res.status(500).json({ message: "Error al guardar los datos ICA", error: error.message });[m
+[32m+[m
+[32m+[m[32m    res.status(500).json({[m
+[32m+[m[32m      message: "Error al guardar los datos ICA",[m
+[32m+[m[32m      error: error.message,[m
+[32m+[m[32m    });[m
+   }[m
+ }[m
+ [m
+[36m@@ -372,174 +472,183 @@[m [masync function obtenerHistorial(req, res) {[m
+     });[m
+   }[m
+ }[m
+[31m-async function descargarArchivo(req, res) {[m
+[32m+[m[32masync function obtenerPreguntasICA(req, res) {[m
+   try {[m
+[31m-    const id = Number(req.params.id);[m
+[32m+[m[32m    const preguntas = await icaQuestionsModel.getICAQuestions();[m
+ [m
+[31m-    if (!Number.isInteger(id) || id <= 0) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "Identificador de archivo inválido.",[m
+[31m-      });[m
+[31m-    }[m
+[32m+[m[32m    res.json(preguntas);[m
+[32m+[m[32m  } catch (error) {[m
+[32m+[m[32m    console.error("ERROR AL OBTENER PREGUNTAS ICA:", error);[m
+ [m
+[31m-    // Buscar el archivo seleccionado en la base de datos.[m
+[31m-    const archivo = await fileModel.getFileById(id);[m
+[32m+[m[32m    res.status(500).json({[m
+[32m+[m[32m      message: "Error al obtener las preguntas ICA",[m
+[32m+[m[32m    });[m
+[32m+[m[32m  }[m
+[32m+[m[32m}[m
+ [m
+[31m-    if (!archivo || archivo.type !== "ICA") {[m
+[31m-      return res.status(404).json({[m
+[31m-        message: "No se encontró el archivo solicitado.",[m
+[31m-      });[m
+[31m-    }[m
+[32m+[m[32masync function guardarEntrevista(req, res) {[m
+[32m+[m[32m  const { edad, genero, comuna, respuestas } = req.body;[m
+ [m
+[31m-    // Comprobar que el Excel exista dentro de uploads.[m
+[31m-    const carpetaUploads = path.resolve(process.cwd(), "uploads");[m
+[31m-    const rutaArchivo = path.resolve(process.cwd(), archivo.URL);[m
+[32m+[m[32m  if (!edad || !genero || !comuna || !respuestas) {[m
+[32m+[m[32m    return res.status(400).json({[m
+[32m+[m[32m      message: "Completa todos los datos de la entrevista.",[m
+[32m+[m[32m    });[m
+[32m+[m[32m  }[m
+ [m
+[31m-    if ([m
+[31m-      !rutaArchivo.startsWith(carpetaUploads + path.sep) ||[m
+[31m-      !fs.existsSync(rutaArchivo)[m
+[31m-    ) {[m
+[31m-      return res.status(404).json({[m
+[31m-        message: "El archivo original ya no está disponible.",[m
+[31m-      });[m
+[31m-    }[m
+[32m+[m[32m  const connection = await db.getConnection();[m
+ [m
+[31m-    // Leer el Excel original de esta tarjeta.[m
+[31m-    const workbook = new ExcelJS.Workbook();[m
+[31m-    await workbook.xlsx.readFile(rutaArchivo);[m
+[31m-[m
+[31m-    // Convertir cada celda a texto compatible con CSV.[m
+[31m-    function valorCSV(valor) {[m
+[31m-      if (valor === null || valor === undefined) return "";[m
+[31m-[m
+[31m-      if (valor instanceof Date) {[m
+[31m-        valor = valor.toISOString();[m
+[31m-      } else if (typeof valor === "object") {[m
+[31m-        if (Array.isArray(valor.richText)) {[m
+[31m-          valor = valor.richText.map((parte) => parte.text).join("");[m
+[31m-        } else if ("result" in valor) {[m
+[31m-          valor = valor.result ?? "";[m
+[31m-        } else if ("text" in valor) {[m
+[31m-          valor = valor.text ?? "";[m
+[31m-        } else if ("hyperlink" in valor) {[m
+[31m-          valor = valor.text ?? valor.hyperlink;[m
+[31m-        } else {[m
+[31m-          valor = JSON.stringify(valor);[m
+[31m-        }[m
+[31m-      }[m
+[32m+[m[32m  try {[m
+[32m+[m[32m    const fechaActual = new Date();[m
+[32m+[m[32m    const quarter = obtenerQuarter(fechaActual);[m
+ [m
+[31m-      const texto = String(valor);[m
+[31m-      return `"${texto.replace(/"/g, '""')}"`;[m
+[32m+[m[32m    const [registros] = await connection.query([m
+[32m+[m[32m      `SELECT id FROM icadata[m
+[32m+[m[32m       WHERE Commune_id = ? AND quarter = ?[m
+[32m+[m[32m       LIMIT 1`,[m
+[32m+[m[32m      [comuna, quarter],[m
+[32m+[m[32m    );[m
+[32m+[m
+[32m+[m[32m    if (registros.length === 0) {[m
+[32m+[m[32m      connection.release();[m
+[32m+[m[32m      return res.status(400).json({[m
+[32m+[m[32m        message:[m
+[32m+[m[32m          "No existe un registro ICA para esta comuna en el trimestre actual. Registra primero los datos ICA.",[m
+[32m+[m[32m      });[m
+     }[m
+ [m
+[31m-    const lineas = [];[m
+[32m+[m[32m    await connection.beginTransaction();[m
+ [m
+[31m-    workbook.eachSheet((hoja) => {[m
+[31m-      // Separar las hojas en el CSV con una línea vacía[m
+[31m-      // y un título para identificar cada una.[m
+[31m-      if (lineas.length > 0) lineas.push("");[m
+[32m+[m[32m    // const [resultado] = await connection.query([m
+[32m+[m[32m    //   `INSERT INTO respondent[m
+[32m+[m[32m    //    (age, gender, fkIcaData, surveyedBy)[m
+[32m+[m[32m    //    VALUES (?, ?, ?, ?)`,[m
+[32m+[m[32m    //   [edad, genero, registros[0].id, req.user.id],[m
+[32m+[m[32m    // );[m
+[32m+[m[32m    const [preguntasBD] = await connection.query([m
+[32m+[m[32m      "SELECT id, answers FROM icaquestions",[m
+[32m+[m[32m    );[m
+ [m
+[31m-      lineas.push(valorCSV(hoja.name));[m
+[32m+[m[32m    const calculo = calcularICA(respuestas, preguntasBD);[m
+[32m+[m
+[32m+[m[32m    const [resultado] = await connection.query([m
+[32m+[m[32m      `INSERT INTO respondent[m
+[32m+[m[32m   ([m
+[32m+[m[32m     age,[m
+[32m+[m[32m     gender,[m
+[32m+[m[32m     knowledge,[m
+[32m+[m[32m     \`usage\`,[m
+[32m+[m[32m     education,[m
+[32m+[m[32m     foresight,[m
+[32m+[m[32m     predisposition,[m
+[32m+[m[32m     icaScore,[m
+[32m+[m[32m     education_level,[m
+[32m+[m[32m     contributes,[m
+[32m+[m[32m     result,[m
+[32m+[m[32m     fkIcaData,[m
+[32m+[m[32m     surveyedBy[m
+[32m+[m[32m   )[m
+[32m+[m[32m   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'No especificado', 0, ?, ?, ?)`,[m
+[32m+[m[32m      [[m
+[32m+[m[32m        edad,[m
+[32m+[m[32m        genero,[m
+[32m+[m[32m        calculo.knowledge,[m
+[32m+[m[32m        calculo.usage,[m
+[32m+[m[32m        calculo.education,[m
+[32m+[m[32m        calculo.foresight,[m
+[32m+[m[32m        calculo.predisposition,[m
+[32m+[m[32m        calculo.icaScore,[m
+[32m+[m[32m        calculo.result,[m
+[32m+[m[32m        registros[0].id,[m
+[32m+[m[32m        req.user.id,[m
+[32m+[m[32m      ],[m
+[32m+[m[32m    );[m
+ [m
+[31m-      hoja.eachRow({ includeEmpty: true }, (fila) => {[m
+[31m-        const celdas = [];[m
+[32m+[m[32m    const respondentId = resultado.insertId;[m
+[32m+[m
+[32m+[m[32m    for (const preguntaId of Object.keys(respuestas)) {[m
+[32m+[m[32m      await connection.query([m
+[32m+[m[32m        `INSERT INTO respondentAnswer[m
+[32m+[m[32m         (respondent_id, question_id, response)[m
+[32m+[m[32m         VALUES (?, ?, ?)`,[m
+[32m+[m[32m        [[m
+[32m+[m[32m          respondentId,[m
+[32m+[m[32m          Number(preguntaId),[m
+[32m+[m[32m          JSON.stringify(respuestas[preguntaId]),[m
+[32m+[m[32m        ],[m
+[32m+[m[32m      );[m
+[32m+[m[32m    }[m
+ [m
+[31m-        for (let columna = 1; columna <= fila.cellCount; columna++) {[m
+[31m-          celdas.push(valorCSV(fila.getCell(columna).text || ""));[m
+[31m-        }[m
+[32m+[m[32m    await connection.commit();[m
+ [m
+[31m-        lineas.push(celdas.join(";"));[m
+[31m-      });[m
+[32m+[m[32m    res.status(201).json({[m
+[32m+[m[32m      message: "Entrevista guardada correctamente",[m
+[32m+[m[32m      respondentId: resultado.insertId,[m
+[32m+[m[32m      calculo,[m
+     });[m
+[31m-[m
+[31m-    const contenido = "\uFEFF" + lineas.join("\r\n");[m
+[31m-    const nombreCSV =[m
+[31m-      path.basename(archivo.name, path.extname(archivo.name)) + ".csv";[m
+[31m-[m
+[31m-    res.setHeader("Content-Type", "text/csv; charset=utf-8");[m
+[31m-    res.setHeader([m
+[31m-      "Content-Disposition",[m
+[31m-      `attachment; filename*=UTF-8''${encodeURIComponent(nombreCSV)}`[m
+[31m-    );[m
+[31m-[m
+[31m-    return res.send(contenido);[m
+   } catch (error) {[m
+[31m-    console.error("ERROR AL CONVERTIR ICA A CSV:", error);[m
+[32m+[m[32m    await connection.rollback();[m
+[32m+[m
+[32m+[m[32m    console.error("Error al guardar entrevista:", error);[m
+ [m
+[31m-    return res.status(500).json({[m
+[31m-      message: "No fue posible convertir el Excel seleccionado a CSV.",[m
+[32m+[m[32m    res.status(500).json({[m
+[32m+[m[32m      message: "Error al guardar la entrevista",[m
+     });[m
+[32m+[m[32m  } finally {[m
+[32m+[m[32m    if (connection.connection) {[m
+[32m+[m[32m      connection.release();[m
+[32m+[m[32m    }[m
+   }[m
+ }[m
+ [m
+[31m-function valorCSV(valor) {[m
+[31m-  if (valor === null || valor === undefined) return "";[m
+[31m-[m
+[31m-  return `"${String(valor).replace(/"/g, '""')}"`;[m
+[31m-}[m
+[31m-[m
+[31m-async function descargarICA_CSV(req, res) {[m
+[32m+[m[32masync function obtenerMisEntrevistas(req, res) {[m
+   try {[m
+[31m-    const [filas] = await db.query(`[m
+[31m-      SELECT[m
+[32m+[m[32m    const [entrevistas] = await db.query([m
+[32m+[m[32m      `SELECT[m
+[32m+[m[32m        r.id,[m
+[32m+[m[32m        r.surveyedAt,[m
+[32m+[m[32m        r.age,[m
+[32m+[m[32m        r.gender,[m
+[32m+[m[32m        r.icaScore,[m
+[32m+[m[32m        r.result,[m
+         c.name AS comuna,[m
+[31m-        d.quarter AS trimestre,[m
+[31m-        d.conocimiento_tecnico AS conocimiento,[m
+[31m-        d.comportamiento_seguro_vida AS comportamiento_seguro_vida,[m
+[31m-        d.educacion_aseguradora AS educacion,[m
+[31m-        d.actitud_prevision AS prevision,[m
+[31m-        d.predisposition AS predisposicion,[m
+[31m-        g.icaMen AS ica_hombres,[m
+[31m-        g.icaWomen AS ica_mujeres[m
+[31m-      FROM icadata d[m
+[31m-      INNER JOIN commune c ON c.id = d.Commune_id[m
+[31m-      LEFT JOIN icagender g[m
+[31m-        ON g.Commune_id = d.Commune_id[m
+[31m-        AND g.quarter = d.quarter[m
+[31m-      ORDER BY d.quarter DESC, c.name ASC[m
+[31m-    `);[m
+[31m-[m
+[31m-    if (filas.length === 0) {[m
+[31m-      return res.status(404).json({[m
+[31m-        message: "No hay datos ICA disponibles para descargar.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const columnas = [[m
+[31m-      ["comuna", "Comuna"],[m
+[31m-      ["trimestre", "Trimestre"],[m
+[31m-      ["conocimiento", "Conocimiento técnico"],[m
+[31m-      ["comportamiento_seguro_vida", "Comportamiento seguro de vida"],[m
+[31m-      ["educacion", "Educación aseguradora"],[m
+[31m-      ["prevision", "Actitud de previsión"],[m
+[31m-      ["predisposicion", "Predisposición"],[m
+[31m-      ["ica_hombres", "ICA hombres"],[m
+[31m-      ["ica_mujeres", "ICA mujeres"],[m
+[31m-    ];[m
+[31m-[m
+[31m-    const contenido = [[m
+[31m-      columnas.map(([, titulo]) => valorCSV(titulo)).join(";"),[m
+[31m-      ...filas.map((fila) =>[m
+[31m-        columnas.map(([clave]) => valorCSV(fila[clave])).join(";")[m
+[31m-      ),[m
+[31m-    ].join("\r\n");[m
+[31m-[m
+[31m-    res.setHeader("Content-Type", "text/csv; charset=utf-8");[m
+[31m-    res.setHeader([m
+[31m-      "Content-Disposition",[m
+[31m-      'attachment; filename="datos_ica.csv"'[m
+[32m+[m[32m        i.quarter[m
+[32m+[m[32m      FROM respondent r[m
+[32m+[m[32m      INNER JOIN icadata i ON r.fkIcaData = i.id[m
+[32m+[m[32m      INNER JOIN commune c ON i.Commune_id = c.id[m
+[32m+[m[32m      WHERE r.surveyedBy = ?[m
+[32m+[m[32m      ORDER BY r.id DESC`,[m
+[32m+[m[32m      [req.user.id],[m
+     );[m
+ [m
+[31m-    return res.send("\uFEFF" + contenido);[m
+[32m+[m[32m    const totalEntrevistas = entrevistas.length;[m
+[32m+[m
+[32m+[m[32m    const puntajes = entrevistas[m
+[32m+[m[32m      .map((entrevista) => Number(entrevista.icaScore))[m
+[32m+[m[32m      .filter((puntaje) => Number.isFinite(puntaje));[m
+[32m+[m
+[32m+[m[32m    const promedioICA =[m
+[32m+[m[32m      puntajes.length > 0[m
+[32m+[m[32m        ? Number([m
+[32m+[m[32m            ([m
+[32m+[m[32m              puntajes.reduce((total, puntaje) => total + puntaje, 0) /[m
+[32m+[m[32m              puntajes.length[m
+[32m+[m[32m            ).toFixed(2),[m
+[32m+[m[32m          )[m
+[32m+[m[32m        : 0;[m
+[32m+[m
+[32m+[m[32m    res.json({[m
+[32m+[m[32m      totalEntrevistas,[m
+[32m+[m[32m      promedioICA,[m
+[32m+[m[32m      entrevistas,[m
+[32m+[m[32m    });[m
+   } catch (error) {[m
+[31m-    console.error("Error al generar CSV ICA:", error);[m
+[32m+[m[32m    console.error("Error al obtener mis entrevistas:", error);[m
+ [m
+[31m-    return res.status(500).json({[m
+[31m-      message: "No fue posible generar el CSV de datos ICA.",[m
+[32m+[m[32m    res.status(500).json({[m
+[32m+[m[32m      message: "Error al obtener tus entrevistas",[m
+     });[m
+   }[m
+ }[m
+[31m-[m
+ module.exports = {[m
+   importarICA,[m
+   obtenerRanking,[m
+[36m@@ -548,6 +657,7 @@[m [mmodule.exports = {[m
+   obtenerPerfilComunas,[m
+   guardarDatosManuales,[m
+   obtenerHistorial,[m
+[31m-  descargarArchivo,[m
+[31m-  descargarICA_CSV,[m
+[32m+[m[32m  obtenerPreguntasICA,[m
+[32m+[m[32m  guardarEntrevista,[m
+[32m+[m[32m  obtenerMisEntrevistas,[m
+ };[m
+[1mdiff --git a/backend/controllers/interviewController.js b/backend/controllers/interviewController.js[m
+[1mdeleted file mode 100644[m
+[1mindex 67dd500..0000000[m
+[1m--- a/backend/controllers/interviewController.js[m
+[1m+++ /dev/null[m
+[36m@@ -1,1302 +0,0 @@[m
+[31m-const db = require("../config/db");[m
+[31m-const icaQuestionsModel = require("../models/icaQuestions");[m
+[31m-const ExcelJS = require("exceljs");[m
+[31m-const fs = require("fs");[m
+[31m-[m
+[31m-function obtenerQuarter(fecha) {[m
+[31m-  const año = fecha.getFullYear();[m
+[31m-  const mes = fecha.getMonth() + 1;[m
+[31m-  const trimestre = Math.ceil(mes / 3);[m
+[31m-[m
+[31m-  return `${año}-Q${trimestre}`;[m
+[31m-}[m
+[31m-[m
+[31m-[m
+[31m-async function importarEntrevistasExcel(req, res) {[m
+[31m-  if (!req.file) {[m
+[31m-    return res.status(400).json({[m
+[31m-      message: "Selecciona un archivo Excel.",[m
+[31m-    });[m
+[31m-  }[m
+[31m-[m
+[31m-  const connection = await db.getConnection();[m
+[31m-[m
+[31m-  try {[m
+[31m-    const workbook = new ExcelJS.Workbook();[m
+[31m-    await workbook.xlsx.readFile(req.file.path);[m
+[31m-[m
+[31m-    const sheet = workbook.getWorksheet("Datos");[m
+[31m-[m
+[31m-    if (!sheet || sheet.rowCount < 2) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "El archivo no contiene filas de datos en la hoja Datos.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const encabezados = {};[m
+[31m-[m
+[31m-    sheet.getRow(1).eachCell((cell, colNumber) => {[m
+[31m-      encabezados[String(cell.value || "").trim()] = colNumber;[m
+[31m-    });[m
+[31m-[m
+[31m-    const columnasNecesarias = [[m
+[31m-      "p02_edad",[m
+[31m-      "p03_sexo",[m
+[31m-      "comuna",[m
+[31m-      "p24_razon_otra",[m
+[31m-    ];[m
+[31m-[m
+[31m-    const faltantes = columnasNecesarias.filter([m
+[31m-      (columna) => !encabezados[columna][m
+[31m-    );[m
+[31m-[m
+[31m-    if (faltantes.length) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: `Faltan columnas en el Excel: ${faltantes.join(", ")}`,[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const columnasPreguntas = [[m
+[31m-      ...Array.from({ length: 23 }, (_, i) => ({[m
+[31m-        columna: `p${String(i + 5).padStart(2, "0")}_`,[m
+[31m-        preguntaId: i + 1,[m
+[31m-      })),[m
+[31m-      ...Array.from({ length: 5 }, (_, i) => ({[m
+[31m-        columna: `p${String(i + 28).padStart(2, "0")}_`,[m
+[31m-        preguntaId: i + 26,[m
+[31m-      })),[m
+[31m-    ];[m
+[31m-[m
+[31m-    const [preguntasBD] = await connection.query([m
+[31m-      "SELECT id, answers FROM icaquestions ORDER BY id"[m
+[31m-    );[m
+[31m-[m
+[31m-    const idsDisponibles = new Set([m
+[31m-      preguntasBD.map((pregunta) => Number(pregunta.id))[m
+[31m-    );[m
+[31m-[m
+[31m-    const mapaPreguntas = columnasPreguntas.map((item) => {[m
+[31m-      const nombreColumna = Object.keys(encabezados).find([m
+[31m-        (nombre) => nombre.startsWith(item.columna)[m
+[31m-      );[m
+[31m-[m
+[31m-      return {[m
+[31m-        ...item,[m
+[31m-        nombreColumna,[m
+[31m-        colNumber: nombreColumna ? encabezados[nombreColumna] : null,[m
+[31m-      };[m
+[31m-    });[m
+[31m-[m
+[31m-    const columnasSinCorrespondencia = mapaPreguntas[m
+[31m-      .filter((item) => !item.colNumber || !idsDisponibles.has(item.preguntaId))[m
+[31m-      .map((item) => item.columna);[m
+[31m-[m
+[31m-    if (columnasSinCorrespondencia.length) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message:[m
+[31m-          "No se pudieron relacionar todas las columnas del Excel con las preguntas de la base de datos.",[m
+[31m-        columnas: columnasSinCorrespondencia,[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const quarter = obtenerQuarter(new Date());[m
+[31m-[m
+[31m-    const [cierre] = await connection.query([m
+[31m-      `SELECT COUNT(*) AS total[m
+[31m-       FROM icadata i[m
+[31m-       INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-       WHERE c.Branch_id = ?[m
+[31m-         AND i.quarter = ?[m
+[31m-         AND i.closureStatus = 'CERRADO'`,[m
+[31m-      [req.user.branchId, quarter][m
+[31m-    );[m
+[31m-[m
+[31m-    if (Number(cierre[0].total) > 0) {[m
+[31m-      return res.status(403).json({[m
+[31m-        message: "El trimestre está cerrado para tu sede.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const errores = [];[m
+[31m-    let importadas = 0;[m
+[31m-[m
+[31m-    for (let numeroFila = 2; numeroFila <= sheet.rowCount; numeroFila++) {[m
+[31m-      const row = sheet.getRow(numeroFila);[m
+[31m-[m
+[31m-      if (row.values.slice(1).every((value) => value == null || value === "")) {[m
+[31m-        continue;[m
+[31m-      }[m
+[31m-[m
+[31m-      try {[m
+[31m-        const valor = (nombre) => {[m
+[31m-          const columna = encabezados[nombre];[m
+[31m-          if (!columna) return null;[m
+[31m-[m
+[31m-          const cell = row.getCell(columna);[m
+[31m-          return cell.value?.text ?? cell.value ?? null;[m
+[31m-        };[m
+[31m-[m
+[31m-        const edad = Number(valor("p02_edad"));[m
+[31m-        const genero = String(valor("p03_sexo") || "").trim();[m
+[31m-        const comunaNombre = String(valor("comuna") || "").trim();[m
+[31m-[m
+[31m-        if (!Number.isInteger(edad) || edad < 1 || edad > 120) {[m
+[31m-          throw new Error("Edad inválida.");[m
+[31m-        }[m
+[31m-[m
+[31m-        if (!genero || !comunaNombre) {[m
+[31m-          throw new Error("Faltan género o comuna.");[m
+[31m-        }[m
+[31m-[m
+[31m-        const [comunasEncontradas] = await connection.query([m
+[31m-          `SELECT id[m
+[31m-           FROM commune[m
+[31m-           WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))[m
+[31m-           LIMIT 1`,[m
+[31m-          [comunaNombre][m
+[31m-        );[m
+[31m-[m
+[31m-        if (!comunasEncontradas.length) {[m
+[31m-          throw new Error(`No existe la comuna "${comunaNombre}".`);[m
+[31m-        }[m
+[31m-[m
+[31m-        const comunaId = comunasEncontradas[0].id;[m
+[31m-[m
+[31m-        const [registrosICA] = await connection.query([m
+[31m-          `SELECT id[m
+[31m-           FROM icadata[m
+[31m-           WHERE Commune_id = ? AND quarter = ?[m
+[31m-           LIMIT 1`,[m
+[31m-          [comunaId, quarter][m
+[31m-        );[m
+[31m-[m
+[31m-        if (!registrosICA.length) {[m
+[31m-          throw new Error([m
+[31m-            `No existe un registro ICA para ${comunaNombre} en ${quarter}.`[m
+[31m-          );[m
+[31m-        }[m
+[31m-[m
+[31m-        const respuestas = {};[m
+[31m-[m
+[31m-        for (const item of mapaPreguntas) {[m
+[31m-          const cell = row.getCell(item.colNumber);[m
+[31m-          let respuesta = cell.value?.text ?? cell.value;[m
+[31m-[m
+[31m-          if (respuesta == null || String(respuesta).trim() === "") {[m
+[31m-            continue;[m
+[31m-          }[m
+[31m-[m
+[31m-          respuesta = String(respuesta).trim();[m
+[31m-[m
+[31m-          if (item.nombreColumna === "p24_razon_vida") {[m
+[31m-            const razonOtra = valor("p24_razon_otra");[m
+[31m-[m
+[31m-            respuestas[item.preguntaId] = {[m
+[31m-              respuesta: respuesta,[m
+[31m-              otra: razonOtra ? String(razonOtra).trim() : "",[m
+[31m-            };[m
+[31m-[m
+[31m-            continue;[m
+[31m-          }[m
+[31m-[m
+[31m-          const letras = respuesta[m
+[31m-            .split(";")[m
+[31m-            .map((letra) => letra.trim().toUpperCase())[m
+[31m-            .filter(Boolean);[m
+[31m-[m
+[31m-          const indices = letras.map((letra) => {[m
+[31m-            if (!/^[A-Z]$/.test(letra)) {[m
+[31m-              throw new Error([m
+[31m-                `Respuesta inválida en ${item.nombreColumna}: ${letra}`[m
+[31m-              );[m
+[31m-            }[m
+[31m-[m
+[31m-            return letra.charCodeAt(0) - 65;[m
+[31m-          });[m
+[31m-[m
+[31m-          respuestas[item.preguntaId] =[m
+[31m-            indices.length > 1 ? indices : indices[0];[m
+[31m-        }[m
+[31m-[m
+[31m-        const razonOtra = valor("p24_razon_otra");[m
+[31m-[m
+[31m-        if (razonOtra && respuestas[20] !== undefined) {[m
+[31m-          const anterior = respuestas[20];[m
+[31m-[m
+[31m-          respuestas[20] = Array.isArray(anterior)[m
+[31m-            ? [...anterior, String(razonOtra).trim()][m
+[31m-            : [anterior, String(razonOtra).trim()];[m
+[31m-        }[m
+[31m-[m
+[31m-        if (Object.keys(respuestas).length === 0) {[m
+[31m-          throw new Error("La fila no contiene respuestas.");[m
+[31m-        }[m
+[31m-[m
+[31m-        await connection.beginTransaction();[m
+[31m-[m
+[31m-        const calculo = calcularICA(respuestas, preguntasBD);[m
+[31m-[m
+[31m-        const [resultado] = await connection.query([m
+[31m-          `INSERT INTO respondent[m
+[31m-            (age, gender, knowledge, \`usage\`, education,[m
+[31m-             foresight, predisposition, icaScore, education_level,[m
+[31m-             contributes, result, fkIcaData, surveyedBy)[m
+[31m-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'No especificado', 0, ?, ?, ?)`,[m
+[31m-          [[m
+[31m-            edad,[m
+[31m-            genero,[m
+[31m-            calculo.knowledge,[m
+[31m-            calculo.usage,[m
+[31m-            calculo.education,[m
+[31m-            calculo.foresight,[m
+[31m-            calculo.predisposition,[m
+[31m-            calculo.icaScore,[m
+[31m-            calculo.result,[m
+[31m-            registrosICA[0].id,[m
+[31m-            req.user.id,[m
+[31m-          ][m
+[31m-        );[m
+[31m-[m
+[31m-        for (const [preguntaId, respuesta] of Object.entries(respuestas)) {[m
+[31m-          await connection.query([m
+[31m-            `INSERT INTO respondentAnswer[m
+[31m-             (respondent_id, question_id, response)[m
+[31m-             VALUES (?, ?, ?)`,[m
+[31m-            [[m
+[31m-              resultado.insertId,[m
+[31m-              Number(preguntaId),[m
+[31m-              JSON.stringify(respuesta),[m
+[31m-            ][m
+[31m-          );[m
+[31m-        }[m
+[31m-[m
+[31m-        await connection.commit();[m
+[31m-        importadas++;[m
+[31m-      } catch (errorFila) {[m
+[31m-        await connection.rollback();[m
+[31m-[m
+[31m-        errores.push({[m
+[31m-          fila: numeroFila,[m
+[31m-          error: errorFila.message,[m
+[31m-        });[m
+[31m-      }[m
+[31m-    }[m
+[31m-[m
+[31m-    return res.status(200).json({[m
+[31m-      message: "Proceso de importación finalizado.",[m
+[31m-      importadas,[m
+[31m-      errores,[m
+[31m-    });[m
+[31m-  } catch (error) {[m
+[31m-    console.error("Error al importar entrevistas:", error);[m
+[31m-[m
+[31m-    return res.status(500).json({[m
+[31m-      message: "No se pudo procesar el archivo Excel.",[m
+[31m-    });[m
+[31m-  } finally {[m
+[31m-    connection.release();[m
+[31m-[m
+[31m-    if (req.file?.path) {[m
+[31m-      fs.promises.unlink(req.file.path).catch(() => { });[m
+[31m-    }[m
+[31m-  }[m
+[31m-}[m
+[31m-async function obtenerPreguntasICA(req, res) {[m
+[31m-  try {[m
+[31m-    const preguntas = await icaQuestionsModel.getICAQuestions();[m
+[31m-    res.json(preguntas);[m
+[31m-  } catch (error) {[m
+[31m-    console.error("ERROR AL OBTENER PREGUNTAS ICA:", error);[m
+[31m-[m
+[31m-    res.status(500).json({[m
+[31m-      message: "Error al obtener las preguntas ICA",[m
+[31m-    });[m
+[31m-  }[m
+[31m-}[m
+[31m-[m
+[31m-async function guardarEntrevista(req, res) {[m
+[31m-  const { edad, genero, comuna, respuestas } = req.body;[m
+[31m-[m
+[31m-  if (!edad || !genero || !comuna || !respuestas) {[m
+[31m-    return res.status(400).json({[m
+[31m-      message: "Completa todos los datos de la entrevista.",[m
+[31m-    });[m
+[31m-  }[m
+[31m-[m
+[31m-  const connection = await db.getConnection();[m
+[31m-[m
+[31m-  try {[m
+[31m-    const fechaActual = new Date();[m
+[31m-    const quarter = obtenerQuarter(fechaActual);[m
+[31m-[m
+[31m-    const [registros] = await connection.query([m
+[31m-      `SELECT id[m
+[31m-   FROM icadata[m
+[31m-   WHERE Commune_id = ? AND quarter = ?[m
+[31m-   LIMIT 1`,[m
+[31m-      [comuna, quarter],[m
+[31m-    );[m
+[31m-[m
+[31m-    if (registros.length === 0) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message:[m
+[31m-          "No existe un registro ICA para esta comuna en el trimestre actual. Registra primero los datos ICA.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const [cierre] = await connection.query([m
+[31m-      `SELECT COUNT(*) AS total[m
+[31m-   FROM icadata i[m
+[31m-   INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-   WHERE c.Branch_id = ?[m
+[31m-     AND i.quarter = ?[m
+[31m-     AND i.closureStatus = 'CERRADO'`,[m
+[31m-      [req.user.branchId, quarter],[m
+[31m-    );[m
+[31m-[m
+[31m-    if (Number(cierre[0].total) > 0) {[m
+[31m-      return res.status(403).json({[m
+[31m-        message:[m
+[31m-          "El trimestre está cerrado para tu sede. No se pueden registrar más entrevistas.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    if (registros.length === 0) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message:[m
+[31m-          "No existe un registro ICA para esta comuna en el trimestre actual. Registra primero los datos ICA.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-    if (registros[0].closureStatus === "CERRADO") {[m
+[31m-      return res.status(403).json({[m
+[31m-        message:[m
+[31m-          "El trimestre está cerrado. No se pueden registrar más entrevistas.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-    await connection.beginTransaction();[m
+[31m-[m
+[31m-    const [preguntasBD] = await connection.query([m
+[31m-      "SELECT id, answers FROM icaquestions",[m
+[31m-    );[m
+[31m-    const calculo = calcularICA(respuestas, preguntasBD);[m
+[31m-[m
+[31m-    const [resultado] = await connection.query([m
+[31m-      `INSERT INTO respondent[m
+[31m-   ([m
+[31m-     age,[m
+[31m-     gender,[m
+[31m-     knowledge,[m
+[31m-     \`usage\`,[m
+[31m-     education,[m
+[31m-     foresight,[m
+[31m-     predisposition,[m
+[31m-     icaScore,[m
+[31m-     education_level,[m
+[31m-     contributes,[m
+[31m-     result,[m
+[31m-     fkIcaData,[m
+[31m-     surveyedBy[m
+[31m-   )[m
+[31m-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'No especificado', 0, ?, ?, ?)`,[m
+[31m-      [[m
+[31m-        edad,[m
+[31m-        genero,[m
+[31m-        calculo.knowledge,[m
+[31m-        calculo.usage,[m
+[31m-        calculo.education,[m
+[31m-        calculo.foresight,[m
+[31m-        calculo.predisposition,[m
+[31m-        calculo.icaScore,[m
+[31m-        calculo.result,[m
+[31m-        registros[0].id,[m
+[31m-        req.user.id,[m
+[31m-      ],[m
+[31m-    );[m
+[31m-[m
+[31m-    const respondentId = resultado.insertId;[m
+[31m-[m
+[31m-    for (const preguntaId of Object.keys(respuestas)) {[m
+[31m-      await connection.query([m
+[31m-        `INSERT INTO respondentAnswer[m
+[31m-     (respondent_id, question_id, response)[m
+[31m-     VALUES (?, ?, ?)`,[m
+[31m-        [[m
+[31m-          respondentId,[m
+[31m-          Number(preguntaId),[m
+[31m-          JSON.stringify(respuestas[preguntaId]),[m
+[31m-        ],[m
+[31m-      );[m
+[31m-    }[m
+[31m-[m
+[31m-    await connection.commit();[m
+[31m-[m
+[31m-    return res.status(201).json({[m
+[31m-      message: "Entrevista guardada correctamente",[m
+[31m-      respondentId,[m
+[31m-      calculo,[m
+[31m-    });[m
+[31m-  } catch (error) {[m
+[31m-    await connection.rollback();[m
+[31m-[m
+[31m-    console.error("Error al guardar entrevista:", error);[m
+[31m-[m
+[31m-    res.status(500).json({[m
+[31m-      message: "Error al guardar la entrevista",[m
+[31m-    });[m
+[31m-  } finally {[m
+[31m-    connection.release();[m
+[31m-  }[m
+[31m-}[m
+[31m-[m
+[31m-async function obtenerMisEntrevistas(req, res) {[m
+[31m-  try {[m
+[31m-    const [entrevistas] = await db.query([m
+[31m-      `SELECT[m
+[31m-        r.id,[m
+[31m-        r.surveyedAt,[m
+[31m-        r.age,[m
+[31m-        r.gender,[m
+[31m-        r.icaScore,[m
+[31m-        r.result,[m
+[31m-        c.name AS comuna,[m
+[31m-        i.quarter[m
+[31m-      FROM respondent r[m
+[31m-      INNER JOIN icadata i ON r.fkIcaData = i.id[m
+[31m-      INNER JOIN commune c ON i.Commune_id = c.id[m
+[31m-      WHERE r.surveyedBy = ?[m
+[31m-      ORDER BY r.id DESC`,[m
+[31m-      [req.user.id],[m
+[31m-    );[m
+[31m-[m
+[31m-    const puntajes = entrevistas[m
+[31m-      .map((entrevista) => Number(entrevista.icaScore))[m
+[31m-      .filter((puntaje) => Number.isFinite(puntaje));[m
+[31m-[m
+[31m-    const promedioICA =[m
+[31m-      puntajes.length > 0[m
+[31m-        ? Number([m
+[31m-          ([m
+[31m-            puntajes.reduce((total, puntaje) => total + puntaje, 0) /[m
+[31m-            puntajes.length[m
+[31m-          ).toFixed(2),[m
+[31m-        )[m
+[31m-        : 0;[m
+[31m-[m
+[31m-    res.json({[m
+[31m-      totalEntrevistas: entrevistas.length,[m
+[31m-      promedioICA,[m
+[31m-      entrevistas,[m
+[31m-    });[m
+[31m-  } catch (error) {[m
+[31m-    console.error("Error al obtener mis entrevistas:", error);[m
+[31m-[m
+[31m-    res.status(500).json({[m
+[31m-      message: "Error al obtener tus entrevistas",[m
+[31m-    });[m
+[31m-  }[m
+[31m-}[m
+[31m-[m
+[31m-function calcularICA(respuestas, preguntasBD) {[m
+[31m-  const puntajes = {[m
+[31m-    knowledge: [],[m
+[31m-    education: [],[m
+[31m-    foresight: [],[m
+[31m-    usage: [],[m
+[31m-    predisposition: [],[m
+[31m-  };[m
+[31m-[m
+[31m-  const reglas = {[m
+[31m-    // Conocimiento técnico: preguntas 1 a 10[m
+[31m-    1: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[31m-    2: { d: "knowledge", p: [0, 100, 0, 0, 0, 0, 0] },[m
+[31m-    3: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[31m-    4: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[31m-    5: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[31m-    6: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[31m-    7: { d: "knowledge", p: [100, 0, 0, 0, 0] },[m
+[31m-    8: { d: "knowledge", p: [0, 100, 100, 0, 0, 0] },[m
+[31m-    9: { d: "knowledge", p: [0, 0, 0, 100, 0] },[m
+[31m-    10: { d: "knowledge", p: [0, 100, 0, 0, 0] },[m
+[31m-[m
+[31m-    // Educación aseguradora: preguntas 11 a 13[m
+[31m-    11: { d: "education", p: [0, 50, 60, 80, 100] },[m
+[31m-    12: { d: "education", p: [0, 100, 40, 80, 0] },[m
+[31m-    13: { d: "education", p: [40, 80, 100, 60, 0] },[m
+[31m-[m
+[31m-    // Actitud de previsión: preguntas 14 a 17[m
+[31m-    14: { d: "foresight", p: [60, 80, 100, 50, 0] },[m
+[31m-    15: { d: "foresight", p: [0, 25, 60, 100, 30] },[m
+[31m-    16: { d: "foresight", p: [80, 60, 40, 100, 0] },[m
+[31m-    17: { d: "foresight", p: [0, 25, 50, 75, 100] },[m
+[31m-[m
+[31m-    // Comportamiento seguro de vida[m
+[31m-    18: { d: "usage", p: [100, 0] },[m
+[31m-[m
+[31m-    // Predisposición y confianza: preguntas 19 a 23[m
+[31m-    19: { d: "predisposition", p: [0, 25, 50, 75, 100] },[m
+[31m-    20: { d: "predisposition", p: [50, 25, 50, 0, 25] },[m
+[31m-    21: { d: "predisposition", p: [0, 25, 50, 75, 100] },[m
+[31m-    22: { d: "predisposition", p: [0, 25, 50, 75, 100] },[m
+[31m-    23: { d: "predisposition", p: [50, 50, 50, 50, 50] },[m
+[31m-[m
+[31m-    // Preguntas nuevas: comportamiento seguro de vida[m
+[31m-    // Estos puntajes son una propuesta inicial.[m
+[31m-    26: { d: "usage", p: [25, 60, 100] },[m
+[31m-    27: { d: "usage", p: [100, 50, 50, 25] },[m
+[31m-    28: { d: "usage", p: [100, 75, 25, 0] },[m
+[31m-    29: { d: "usage", p: [100, 100, 75, 25] },[m
+[31m-    30: { d: "usage", p: [0, 25, 50, 75, 100] },[m
+[31m-  };[m
+[31m-[m
+[31m-  function normalizar(valor) {[m
+[31m-    return String(valor)[m
+[31m-      .normalize("NFD")[m
+[31m-      .replace(/[\u0300-\u036f]/g, "")[m
+[31m-      .trim()[m
+[31m-      .toLowerCase();[m
+[31m-  }[m
+[31m-[m
+[31m-  const tieneSeguro = normalizar(respuestas[18]) === "si";[m
+[31m-[m
+[31m-  for (const pregunta of preguntasBD) {[m
+[31m-    const regla = reglas[pregunta.id];[m
+[31m-[m
+[31m-    if (!regla) continue;[m
+[31m-[m
+[31m-    // Las preguntas 26 a 30 solo se puntúan[m
+[31m-    // si la persona tiene seguro de vida.[m
+[31m-    if (pregunta.id >= 26 && pregunta.id <= 30 && !tieneSeguro) {[m
+[31m-      continue;[m
+[31m-    }[m
+[31m-[m
+[31m-    let opciones = pregunta.answers;[m
+[31m-[m
+[31m-    if (typeof opciones === "string") {[m
+[31m-      opciones = JSON.parse(opciones);[m
+[31m-    }[m
+[31m-[m
+[31m-    let respuesta = respuestas[pregunta.id];[m
+[31m-[m
+[31m-    if (respuesta === undefined || respuesta === null) continue;[m
+[31m-[m
+[31m-    const seleccionadas = Array.isArray(respuesta) ? respuesta : [respuesta];[m
+[31m-[m
+[31m-    const indices = seleccionadas[m
+[31m-      .map((valor) => {[m
+[31m-        if ([m
+[31m-          typeof valor === "number" &&[m
+[31m-          valor >= 0 &&[m
+[31m-          valor < opciones.length[m
+[31m-        ) {[m
+[31m-          return valor;[m
+[31m-        }[m
+[31m-[m
+[31m-        const texto = normalizar(valor);[m
+[31m-[m
+[31m-        if (/^\d+$/.test(texto) && Number(texto) < opciones.length) {[m
+[31m-          return Number(texto);[m
+[31m-        }[m
+[31m-[m
+[31m-        return opciones.findIndex((opcion) => normalizar(opcion) === texto);[m
+[31m-      })[m
+[31m-      .filter((indice) => indice >= 0);[m
+[31m-[m
+[31m-    if (indices.length === 0) continue;[m
+[31m-[m
+[31m-    const puntuacion = Math.max([m
+[31m-      ...indices.map((indice) => regla.p[indice] ?? 0),[m
+[31m-    );[m
+[31m-[m
+[31m-    puntajes[regla.d].push(puntuacion);[m
+[31m-  }[m
+[31m-[m
+[31m-  function promedio(valores) {[m
+[31m-    if (valores.length === 0) return 0;[m
+[31m-[m
+[31m-    return valores.reduce((total, valor) => total + valor, 0) / valores.length;[m
+[31m-  }[m
+[31m-[m
+[31m-  const knowledge = promedio(puntajes.knowledge);[m
+[31m-  const education = promedio(puntajes.education);[m
+[31m-  const foresight = promedio(puntajes.foresight);[m
+[31m-  const usage = promedio(puntajes.usage);[m
+[31m-  const predisposition = promedio(puntajes.predisposition);[m
+[31m-[m
+[31m-  const icaScore =[m
+[31m-    knowledge * 0.25 +[m
+[31m-    education * 0.15 +[m
+[31m-    foresight * 0.2 +[m
+[31m-    usage * 0.2 +[m
+[31m-    predisposition * 0.2;[m
+[31m-[m
+[31m-  let result;[m
+[31m-[m
+[31m-  if (icaScore < 40) {[m
+[31m-    result = "Bajo";[m
+[31m-  } else if (icaScore < 60) {[m
+[31m-    result = "Medio";[m
+[31m-  } else if (icaScore < 75) {[m
+[31m-    result = "Alto";[m
+[31m-  } else {[m
+[31m-    result = "Óptimo";[m
+[31m-  }[m
+[31m-[m
+[31m-  return {[m
+[31m-    knowledge: Number(knowledge.toFixed(2)),[m
+[31m-    education: Number(education.toFixed(2)),[m
+[31m-    foresight: Number(foresight.toFixed(2)),[m
+[31m-    usage: Number(usage.toFixed(2)),[m
+[31m-    predisposition: Number(predisposition.toFixed(2)),[m
+[31m-    icaScore: Number(icaScore.toFixed(2)),[m
+[31m-    result,[m
+[31m-  };[m
+[31m-}[m
+[31m-[m
+[31m-async function obtenerEstadoCierre(req, res) {[m
+[31m-  try {[m
+[31m-    const branchId = req.user.branchId;[m
+[31m-[m
+[31m-    if (!branchId) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "El usuario no tiene una sede asignada.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const quarter = obtenerQuarter(new Date());[m
+[31m-[m
+[31m-    const [resultado] = await db.query([m
+[31m-      `SELECT[m
+[31m-          i.quarter,[m
+[31m-          MAX(i.surveyGoal) AS meta,[m
+[31m-          MAX(i.closureStatus) AS estadoCierre,[m
+[31m-          MAX(i.closureRequestedAt) AS fechaSolicitud,[m
+[31m-          COUNT(DISTINCT CASE[m
+[31m-            WHEN r.icaScore IS NOT NULL THEN r.id[m
+[31m-          END) AS totalEntrevistas[m
+[31m-       FROM icadata i[m
+[31m-       INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-       LEFT JOIN respondent r ON r.fkIcaData = i.id[m
+[31m-       WHERE c.Branch_id = ?[m
+[31m-         AND i.quarter = ?[m
+[31m-       GROUP BY i.quarter`,[m
+[31m-      [branchId, quarter],[m
+[31m-    );[m
+[31m-[m
+[31m-    const estado =[m
+[31m-      resultado.length > 0[m
+[31m-        ? resultado[0][m
+[31m-        : {[m
+[31m-          quarter,[m
+[31m-          meta: 100,[m
+[31m-          estadoCierre: "ABIERTO",[m
+[31m-          fechaSolicitud: null,[m
+[31m-          totalEntrevistas: 0,[m
+[31m-        };[m
+[31m-[m
+[31m-    return res.json({[m
+[31m-      ...estado,[m
+[31m-      meta: Number(estado.meta || 100),[m
+[31m-      totalEntrevistas: Number(estado.totalEntrevistas || 0),[m
+[31m-      puedeSolicitar:[m
+[31m-        Number(estado.totalEntrevistas || 0) >= Number(estado.meta || 100) &&[m
+[31m-        estado.estadoCierre !== "CERRADO" &&[m
+[31m-        estado.estadoCierre !== "SOLICITADO",[m
+[31m-    });[m
+[31m-  } catch (error) {[m
+[31m-    console.error("Error al consultar el cierre:", error);[m
+[31m-    return res.status(500).json({[m
+[31m-      message: "Error al consultar el progreso de entrevistas.",[m
+[31m-    });[m
+[31m-  }[m
+[31m-}[m
+[31m-[m
+[31m-async function solicitarCierre(req, res) {[m
+[31m-  try {[m
+[31m-    const branchId = req.user.branchId;[m
+[31m-    const userId = req.user.id;[m
+[31m-[m
+[31m-    if (req.user.role !== "SURVEYOR") {[m
+[31m-      return res.status(403).json({[m
+[31m-        message: "Solo un encuestador puede solicitar el cierre.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    if (!branchId) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "El usuario no tiene una sede asignada.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const quarter = obtenerQuarter(new Date());[m
+[31m-[m
+[31m-    const [registros] = await db.query([m
+[31m-      `SELECT[m
+[31m-          MAX(i.surveyGoal) AS meta,[m
+[31m-          MAX(i.closureStatus) AS estadoCierre,[m
+[31m-          COUNT(DISTINCT CASE[m
+[31m-            WHEN r.icaScore IS NOT NULL THEN r.id[m
+[31m-          END) AS totalEntrevistas[m
+[31m-       FROM icadata i[m
+[31m-       INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-       LEFT JOIN respondent r ON r.fkIcaData = i.id[m
+[31m-       WHERE c.Branch_id = ?[m
+[31m-         AND i.quarter = ?[m
+[31m-       GROUP BY i.quarter`,[m
+[31m-      [branchId, quarter],[m
+[31m-    );[m
+[31m-[m
+[31m-    if (registros.length === 0) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "No existen registros ICA para este trimestre.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const { meta, estadoCierre, totalEntrevistas } = registros[0];[m
+[31m-[m
+[31m-    if (estadoCierre === "CERRADO") {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "Este trimestre ya está cerrado.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    if (estadoCierre === "SOLICITADO") {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "Ya existe una solicitud de cierre pendiente.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    if (Number(totalEntrevistas) < Number(meta || 100)) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: `Faltan ${Number(meta || 100) - Number(totalEntrevistas)} entrevistas para solicitar el cierre.`,[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    await db.query([m
+[31m-      `UPDATE icadata i[m
+[31m-       INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-       SET i.closureStatus = 'SOLICITADO',[m
+[31m-           i.closureRequestedBy = ?,[m
+[31m-           i.closureRequestedAt = NOW(),[m
+[31m-           i.closureApprovedBy = NULL,[m
+[31m-           i.closureApprovedAt = NULL[m
+[31m-       WHERE c.Branch_id = ?[m
+[31m-         AND i.quarter = ?`,[m
+[31m-      [userId, branchId, quarter],[m
+[31m-    );[m
+[31m-[m
+[31m-    return res.json({[m
+[31m-      message: "Solicitud de cierre enviada al administrador.",[m
+[31m-      quarter,[m
+[31m-      estadoCierre: "SOLICITADO",[m
+[31m-    });[m
+[31m-  } catch (error) {[m
+[31m-    console.error("Error al solicitar cierre:", error);[m
+[31m-    return res.status(500).json({[m
+[31m-      message: "Error al solicitar el cierre del trimestre.",[m
+[31m-    });[m
+[31m-  }[m
+[31m-}[m
+[31m-[m
+[31m-async function resolverCierre(req, res) {[m
+[31m-  const { decision } = req.body;[m
+[31m-  const userId = req.user.id;[m
+[31m-  const branchId = req.user.branchId;[m
+[31m-[m
+[31m-  if (req.user.role !== "SUPERVISOR") {[m
+[31m-    return res.status(403).json({[m
+[31m-      message: "Solo el administrador puede resolver el cierre.",[m
+[31m-    });[m
+[31m-  }[m
+[31m-[m
+[31m-  if (!["APROBAR", "RECHAZAR"].includes(decision)) {[m
+[31m-    return res.status(400).json({[m
+[31m-      message: "La decisión debe ser APROBAR o RECHAZAR.",[m
+[31m-    });[m
+[31m-  }[m
+[31m-[m
+[31m-  if (!branchId) {[m
+[31m-    return res.status(400).json({[m
+[31m-      message: "El administrador no tiene una sede asignada.",[m
+[31m-    });[m
+[31m-  }[m
+[31m-[m
+[31m-  try {[m
+[31m-    const quarter = obtenerQuarter(new Date());[m
+[31m-[m
+[31m-    const nuevoEstado = decision === "APROBAR" ? "CERRADO" : "RECHAZADO";[m
+[31m-[m
+[31m-    const [resultado] = await db.query([m
+[31m-      `UPDATE icadata i[m
+[31m-       INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-       SET i.closureStatus = ?,[m
+[31m-           i.closureApprovedBy = ?,[m
+[31m-           i.closureApprovedAt = NOW()[m
+[31m-       WHERE c.Branch_id = ?[m
+[31m-         AND i.quarter = ?[m
+[31m-         AND i.closureStatus = 'SOLICITADO'`,[m
+[31m-      [nuevoEstado, userId, branchId, quarter],[m
+[31m-    );[m
+[31m-[m
+[31m-    if (resultado.affectedRows === 0) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "No hay solicitudes pendientes para este trimestre.",[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    return res.json({[m
+[31m-      message:[m
+[31m-        decision === "APROBAR"[m
+[31m-          ? "Trimestre cerrado correctamente."[m
+[31m-          : "Solicitud rechazada. Las entrevistas pueden continuar.",[m
+[31m-      quarter,[m
+[31m-      estadoCierre: nuevoEstado,[m
+[31m-    });[m
+[31m-  } catch (error) {[m
+[31m-    console.error("Error al resolver cierre:", error);[m
+[31m-    return res.status(500).json({[m
+[31m-      message: "Error al resolver la solicitud de cierre.",[m
+[31m-    });[m
+[31m-  }[m
+[31m-}[m
+[31m-[m
+[31m-[m
+[31m-async function obtenerSolicitudesCierre(req, res) {[m
+[31m-  try {[m
+[31m-    const branchId = req.user.branchId;[m
+[31m-[m
+[31m-    if (req.user.role !== "SUPERVISOR") {[m
+[31m-      return res.status(403).json({[m
+[31m-        message: "Solo el administrador puede consultar las solicitudes."[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    if (!branchId) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "El administrador no tiene una sede asignada."[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const [solicitudes] = await db.query([m
+[31m-      `SELECT[m
+[31m-          c.Branch_id AS branchId,[m
+[31m-          i.quarter,[m
+[31m-          MAX(i.closureRequestedAt) AS fechaSolicitud,[m
+[31m-          MAX(i.closureRequestedBy) AS solicitadoPorId,[m
+[31m-          MAX(CONCAT(u.names, ' ', u.surnames)) AS solicitadoPor,[m
+[31m-          COUNT(DISTINCT i.Commune_id) AS totalComunas[m
+[31m-       FROM icadata i[m
+[31m-       INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-       LEFT JOIN users u ON u.id = i.closureRequestedBy[m
+[31m-       WHERE c.Branch_id = ?[m
+[31m-         AND i.closureStatus = 'SOLICITADO'[m
+[31m-       GROUP BY c.Branch_id, i.quarter[m
+[31m-       ORDER BY MAX(i.closureRequestedAt) DESC`,[m
+[31m-      [branchId][m
+[31m-    );[m
+[31m-[m
+[31m-    return res.json({ solicitudes });[m
+[31m-  } catch (error) {[m
+[31m-    console.error("Error al consultar solicitudes de cierre:", error);[m
+[31m-[m
+[31m-    return res.status(500).json({[m
+[31m-      message: "Error al consultar las solicitudes de cierre."[m
+[31m-    });[m
+[31m-  }[m
+[31m-}[m
+[31m-[m
+[31m-[m
+[31m-/* =========================================================[m
+[31m-   ADMINISTRACIÓN DE CIERRES TRIMESTRALES ICA[m
+[31m-   ========================================================= */[m
+[31m-[m
+[31m-function validarFormatoQuarter(quarter) {[m
+[31m-  return /^\d{4}-Q[1-4]$/.test(String(quarter || ""));[m
+[31m-}[m
+[31m-[m
+[31m-function obtenerBranchId(req) {[m
+[31m-  return Number(req.user?.branchId);[m
+[31m-}[m
+[31m-[m
+[31m-function obtenerUsuarioId(req) {[m
+[31m-  // Se admiten ambos nombres por si el JWT utiliza userId.[m
+[31m-  return Number(req.user?.id ?? req.user?.userId);[m
+[31m-}[m
+[31m-[m
+[31m-/**[m
+[31m- * Consulta el estado de un trimestre para la sede[m
+[31m- * del supervisor autenticado.[m
+[31m- *[m
+[31m- * GET /admin/estado-cierre?quarter=2026-Q4[m
+[31m- */[m
+[31m-async function obtenerEstadoCierreAdmin(req, res) {[m
+[31m-  try {[m
+[31m-    const quarter = String(req.query.quarter || "").trim().toUpperCase();[m
+[31m-[m
+[31m-    if (!validarFormatoQuarter(quarter)) {[m
+[31m-      return res.status(400).json({[m
+[31m-        message: "El trimestre debe tener el formato YYYY-Q1, YYYY-Q2, YYYY-Q3 o YYYY-Q4."[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const [rows] = await db.execute([m
+[31m-      `SELECT[m
+[31m-          COUNT(DISTINCT i.id) AS totalRegistros,[m
+[31m-          COALESCE(MAX(i.surveyGoal), 0) AS surveyGoal,[m
+[31m-          COUNT(DISTINCT CASE[m
+[31m-            WHEN r.icaScore IS NOT NULL THEN r.id[m
+[31m-          END) AS totalInterviews,[m
+[31m-          COUNT(DISTINCT CASE[m
+[31m-            WHEN i.closureStatus = 'CERRADO' THEN i.id[m
+[31m-          END) AS registrosCerrados,[m
+[31m-          MAX(i.closureApprovedAt) AS closedAt,[m
+[31m-          MAX(i.closureApprovedBy) AS closedById[m
+[31m-       FROM icadata i[m
+[31m-       INNER JOIN commune c ON c.id = i.Commune_id[m
+[31m-       LEFT JOIN respondent r ON r.fkIcaData = i.id[m
+[31m-       WHERE i.quarter = ?`,[m
+[31m-      [quarter][m
+[31m-    );[m
+[31m-[m
+[31m-    const row = rows[0];[m
+[31m-    const totalRegistros = Number(row.totalRegistros || 0);[m
+[31m-    const registrosCerrados = Number(row.registrosCerrados || 0);[m
+[31m-[m
+[31m-    if (totalRegistros === 0) {[m
+[31m-      return res.json({[m
+[31m-        state: {[m
+[31m-          quarter,[m
+[31m-          status: "SIN_RECORDS",[m
+[31m-          totalInterviews: 0,[m
+[31m-          surveyGoal: 0,[m
+[31m-          closedAt: null,[m
+[31m-          closedByName: null[m
+[31m-        }[m
+[31m-      });[m
+[31m-    }[m
+[31m-[m
+[31m-    const [closedByRows] = row.closedById[m
+[31m-      ? await db.execute([m
+[31m-          `SELECT names, surnames[m
+[31m-           FROM users[m
+[31m-           WHERE id = ?[m
+[31m-           LIMIT 1`,[m
+[31m-          [row.closedById][m
+[31m-        )[m
+[31m-      : [[]];[m
+[31m-[m
+[31m-    return res.json({[m
+[31m-      state: {[m
+[31m-        quarter,[m
+[31m-        status: registrosCerrados === totalRegistros ? "CLOSED" : "OPEN",[m
+[31m-        totalInterviews: Number(row.totalInterviews || 0),[m
+[31m-        surveyGoal: Number(row.surveyGoal || 0),[m
+[31m-        closedAt: row.closedAt || null,[m
+[31m-        closedByName: closedByRows[0][m
+[31m-          ? `${closedByRows[0]
