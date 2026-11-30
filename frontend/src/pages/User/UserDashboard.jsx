@@ -877,6 +877,7 @@ function UserDashboard() {
                 {isAdmin && (
 
                   <button
+                    id="users-management-tab"
 
                     className={`dashboard-tab ${activeTab === "usuarios" ? "active" : ""
 
@@ -894,6 +895,18 @@ function UserDashboard() {
 
                   </button>
 
+                )}
+
+                {isSupervisor && hasBranch && (
+                  <button
+                    id="surveyors-management-tab"
+                    className={`dashboard-tab ${activeTab === "encuestadores" ? "active" : ""}`}
+                    type="button"
+                    onClick={() => setActiveTab("encuestadores")}
+                  >
+                    <Users size={18} />
+                    <span>Gestión de encuestadores</span>
+                  </button>
                 )}
 
                 {(isAdmin || (isSupervisor && hasBranch)) && (
@@ -952,6 +965,7 @@ function UserDashboard() {
 
                       type="button"
 
+                      id="my-interviews-tab"
                       onClick={() => setActiveTab("entrevistas")}
 
                     >
@@ -972,6 +986,7 @@ function UserDashboard() {
 
                         type="button"
 
+                        id="new-ica-interview-tab"
                         onClick={() => setActiveTab("nueva-entrevista")}
 
                       >
@@ -998,6 +1013,7 @@ function UserDashboard() {
 
                     type="button"
 
+                    id="new-spe-interview-tab"
                     onClick={() => setActiveTab("nueva-entrevista-spe")}
 
                   >
@@ -1042,6 +1058,7 @@ function UserDashboard() {
 
                     type="button"
 
+                    id="spe-semesters-tab"
                     onClick={() => setActiveTab("spe-semesters")}
 
                   >
@@ -1064,6 +1081,7 @@ function UserDashboard() {
 
                     type="button"
 
+                    id="ica-quarters-tab"
                     onClick={() => setActiveTab("ica-quarters")}
 
                   >
@@ -1192,6 +1210,7 @@ function UserDashboard() {
                     ].map(([value, label]) => (
                       <button
                         key={value}
+                        id={`role-tab-${value.toLowerCase()}`}
                         type="button"
                         role="tab"
                         aria-selected={adminRoleTab === value}
@@ -1249,6 +1268,7 @@ function UserDashboard() {
 
                   <div className="admin-actions">
                     <button
+                      id="new-admin-button"
                       className="new-admin-button"
                       type="button"
                       onClick={() => setShowUserForm((shown) => !shown)}

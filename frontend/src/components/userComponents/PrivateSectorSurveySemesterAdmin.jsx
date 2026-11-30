@@ -327,6 +327,7 @@ function PrivateSectorSurveySemesterAdmin() {
             <label className="spe-semester-admin-picker">
                 <span>SEMESTRE</span>
                 <input
+                    id="spe-semester-picker"
                     list="spe-admin-semester-options"
                     value={selectedSemester}
                     onChange={(event) => {
@@ -364,7 +365,7 @@ function PrivateSectorSurveySemesterAdmin() {
                                 <span className="dashboard-eyebrow">ESTADO DEL SEMESTRE</span>
                                 <h2>{state.semester}</h2>
                             </div>
-                            <span className={`spe-semester-status ${state.status.toLowerCase()}`}>
+                            <span id="spe-semester-status" className={`spe-semester-status ${state.status.toLowerCase()}`}>
                                 {state.status === "CLOSED" ? "Cerrado" : "Abierto"}
                             </span>
                         </div>
@@ -397,6 +398,7 @@ function PrivateSectorSurveySemesterAdmin() {
                             <button
                                 type="button"
                                 className="spe-semester-action close"
+                                id="spe-semester-close"
                                 onClick={handleClose}
                                 disabled={saving}
                             >
@@ -406,6 +408,7 @@ function PrivateSectorSurveySemesterAdmin() {
                             <button
                                 type="button"
                                 className="spe-semester-action reopen"
+                                id="spe-semester-reopen"
                                 onClick={handleReopen}
                                 disabled={saving}
                             >

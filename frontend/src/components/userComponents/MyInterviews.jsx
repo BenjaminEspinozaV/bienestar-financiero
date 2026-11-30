@@ -70,7 +70,7 @@ function MyInterviews() {
   }
 
   return (
-    <section className="mis-entrevistas">
+    <section id="my-interviews" className="mis-entrevistas">
       <div className="mis-entrevistas-cabecera">
         <div>
           <br></br>
@@ -124,7 +124,7 @@ function MyInterviews() {
         <>
           <div className="mis-entrevistas-lista">
             {entrevistasPaginadas.map((entrevista) => (
-              <article className="entrevista-card" key={entrevista.id}>
+              <article id={`interview-${entrevista.id}`} className="entrevista-card" key={entrevista.id}>
                 <div className="entrevista-card-cabecera">
                   <div>
                     <h3>{entrevista.comuna || "Comuna no disponible"}</h3>

@@ -1,3 +1,4 @@
+
 import {
     useState
 } from "react";
@@ -13,30 +14,22 @@ import {
 
 function LoginForm() {
 
-    const navigate =
-        useNavigate();
+    const navigate = useNavigate();
 
+    const [form, setForm] = useState({
+        email: "",
+        password: ""
+    });
 
-    const [form, setForm] =
-        useState({
-            email: "",
-            password: ""
-        });
-
-
-    const [error, setError] =
-        useState("");
-
-    const [loading, setLoading] =
-        useState(false);
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
 
 
     function handleChange(e) {
 
         setForm({
             ...form,
-            [e.target.name]:
-                e.target.value
+            [e.target.name]: e.target.value
         });
     }
 
@@ -46,7 +39,6 @@ function LoginForm() {
         e.preventDefault();
 
         setError("");
-
 
         if (
             !form.email.trim() ||
@@ -60,18 +52,14 @@ function LoginForm() {
             return;
         }
 
-
         try {
 
             setLoading(true);
 
-
-            const data =
-                await login(
-                    form.email.trim(),
-                    form.password
-                );
-
+            const data = await login(
+                form.email.trim(),
+                form.password
+            );
 
             if (
                 !data.token ||
@@ -83,12 +71,9 @@ function LoginForm() {
                 );
             }
 
-
-            const role =
-                String(
-                    data.user.role || ""
-                ).toUpperCase();
-
+            const role = String(
+                data.user.role || ""
+            ).toUpperCase();
 
             if (
                 ![
@@ -103,20 +88,15 @@ function LoginForm() {
                 );
             }
 
-
             localStorage.setItem(
                 "token",
                 data.token
             );
 
-
             localStorage.setItem(
                 "user",
-                JSON.stringify(
-                    data.user
-                )
+                JSON.stringify(data.user)
             );
-
 
             navigate(
                 "/user-dashboard",
@@ -129,13 +109,8 @@ function LoginForm() {
 
             console.error(error);
 
-            localStorage.removeItem(
-                "token"
-            );
-
-            localStorage.removeItem(
-                "user"
-            );
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
 
             setError(
                 error.message ||
@@ -152,6 +127,9 @@ function LoginForm() {
     return (
 
         <form
+            id="login-form"
+            name="login-form"
+            data-testid="login-form"
             className="login-form"
             onSubmit={handleSubmit}
         >
@@ -199,11 +177,11 @@ function LoginForm() {
             <div className="login-forgot">
 
                 <button
+                    id="forgot-password"
+                    name="forgot-password"
                     type="button"
                     onClick={() =>
-                        navigate(
-                            "/forgot-password"
-                        )
+                        navigate("/forgot-password")
                     }
                 >
                     ¿Olvidaste tu contraseña?
@@ -213,13 +191,22 @@ function LoginForm() {
 
 
             {error && (
-                <div className="login-error">
+
+                <div
+                    id="login-error"
+                    className="login-error"
+                    role="alert"
+                >
                     {error}
                 </div>
+
             )}
 
 
             <button
+                id="login-submit"
+                name="login-submit"
+                data-testid="login-submit"
                 className="login-submit"
                 type="submit"
                 disabled={loading}
@@ -227,7 +214,8 @@ function LoginForm() {
 
                 {loading
                     ? "Iniciando sesión..."
-                    : "Iniciar sesión"}
+                    : "Iniciar sesión"
+                }
 
             </button>
 

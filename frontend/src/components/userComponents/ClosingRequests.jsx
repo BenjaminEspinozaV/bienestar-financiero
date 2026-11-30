@@ -343,6 +343,7 @@ function ClosingRequests() {
         <span>TRIMESTRE</span>
 
         <input
+          id="ica-quarter-picker"
           list="ica-quarter-options"
           value={selectedQuarter}
           onChange={(event) => {
@@ -419,6 +420,7 @@ function ClosingRequests() {
               </div>
 
               <span
+                id="ica-quarter-status"
                 className={
                   `ica-quarter-status ${isClosed ? "closed" : "open"
                   }`
@@ -503,6 +505,7 @@ function ClosingRequests() {
               <button
                 type="button"
                 className="ica-quarter-action reopen"
+                id="ica-quarter-reopen"
                 onClick={handleReopen}
                 disabled={saving || !hasRecords}
               >
@@ -512,6 +515,7 @@ function ClosingRequests() {
               <button
                 type="button"
                 className="ica-quarter-action close"
+                id="ica-quarter-close"
                 onClick={handleClose}
                 disabled={saving || !hasRecords}
               >

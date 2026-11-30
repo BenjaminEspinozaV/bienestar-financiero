@@ -157,6 +157,7 @@ function UserManagementTable({
                 </div>
 
                 <input
+                    id="user-management-search"
                     type="search"
                     value={search}
                     onChange={event => setSearch(event.target.value)}
@@ -166,7 +167,7 @@ function UserManagementTable({
             </div>
 
             <div className="admin-table-container">
-                <table className="admin-table user-management-table">
+                <table id="user-management-table" className="admin-table user-management-table">
                     <thead>
                         <tr>
                             <th>ID</th>
@@ -204,7 +205,7 @@ function UserManagementTable({
                                         : "Eliminado";
 
                                 return (
-                                    <tr key={user.id}>
+                                    <tr key={user.id} data-user-email={user.email}>
                                         <td>{userCode(user)}</td>
 
                                         <td className="admin-name">
@@ -254,7 +255,7 @@ function UserManagementTable({
                                                             className="user-action-edit"
                                                             onClick={() => {
                                                                 setError("");
-                                                                setEditingUser(user);
+                                                                setEditingUser({ ...user });
                                                             }}
                                                         >
                                                             Editar

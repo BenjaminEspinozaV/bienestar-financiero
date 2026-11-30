@@ -317,7 +317,7 @@ function NuevaEntrevista() {
   }
 
   return (
-    <section className="ica-survey">
+    <section id="ica-survey" className="ica-survey">
       <header className="ica-survey-header">
         <span className="ica-survey-eyebrow">NUEVA ENTREVISTA ICA</span>
         <h1>Encuesta de Cultura Aseguradora</h1>
@@ -580,6 +580,7 @@ function NuevaEntrevista() {
                   <label htmlFor="edad">Edad</label>
                   <input
                     id="edad"
+                    name="edad"
                     type="number"
                     min="1"
                     max="120"
@@ -593,6 +594,7 @@ function NuevaEntrevista() {
                   <label htmlFor="genero">Género</label>
                   <select
                     id="genero"
+                    name="genero"
                     value={genero}
                     onChange={(event) => setGenero(event.target.value)}
                   >
@@ -606,6 +608,7 @@ function NuevaEntrevista() {
                   <label htmlFor="comuna">Comuna</label>
                   <select
                     id="comuna"
+                    name="comuna"
                     value={comuna}
                     onChange={(event) => setComuna(event.target.value)}
                   >
@@ -635,6 +638,7 @@ function NuevaEntrevista() {
 
                 return (
                   <div
+                    id={`ica-question-${pregunta.id}`}
                     className={`pregunta-ica ${respuestas[pregunta.id] ? "pregunta-respondida" : ""
                       }`}
                     key={pregunta.id}
@@ -661,6 +665,7 @@ function NuevaEntrevista() {
                           key={respuestaIndex}
                         >
                           <input
+                            id={`ica-answer-${pregunta.id}-${respuestaIndex}`}
                             type="radio"
                             name={`pregunta-${pregunta.id}`}
                             value={respuesta}
@@ -691,6 +696,7 @@ function NuevaEntrevista() {
               </div>
 
               <button
+                id="ica-save-interview"
                 className="btn-guardar-entrevista"
                 type="button"
                 disabled={

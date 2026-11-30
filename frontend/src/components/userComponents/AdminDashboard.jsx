@@ -1,14 +1,16 @@
+
 import {
+    useCallback,
     useEffect,
     useMemo,
     useState
 } from "react";
+
 import { useNavigate } from "react-router-dom";
 
 import {
     getUsers
 } from "../services/userService";
-
 
 import StatCard
     from "../components/dashboard/StatCard";
@@ -16,104 +18,116 @@ import StatCard
 import AdminTable
     from "../components/dashboard/AdminTable";
 
+// Ajusta esta ruta a la ubicación real de tu componente.
+import UserManagementForm
+    from "../components/users/UserManagementForm";
 
 import "../styles/dashboard.css";
 
 
 function AdminDashboard() {
+
     const navigate = useNavigate();
 
-    const [users, setUsers] =
-        useState([]);
-
-    const [loading, setLoading] =
-        useState(true);
-
-    const [error, setError] =
-        useState("");
+    const [users, setUsers] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [showCreateForm, setShowCreateForm] = useState(false);
 
 
-    useEffect(() => {
+    // Cargar usuarios
 
-        async function loadUsers() {
+    const loadUsers = useCallback(async () => {
 
-            try {
+        try {
 
-                setLoading(true);
+            setLoading(true);
+            setError("");
 
-                const data =
-                    await getUsers();
+            const data = await getUsers();
 
-                setUsers(data);
+            setUsers(data);
 
-            } catch (error) {
+        } catch (error) {
 
-                console.error(error);
+            console.error(error);
 
-                setError(
-                    "No se pudieron cargar los usuarios."
-                );
+            setError(
+                "No se pudieron cargar los usuarios."
+            );
 
-            } finally {
+        } finally {
 
-                setLoading(false);
-            }
+            setLoading(false);
         }
-
-
-        loadUsers();
 
     }, []);
 
 
-    const administrators =
-        useMemo(() => {
+    useEffect(() => {
 
-            return users.filter(
-                user =>
-                    String(user.role)
-                        .toUpperCase()
-                    === "ADMIN"
-            );
+        loadUsers();
 
-        }, [users]);
+    }, [loadUsers]);
 
 
-    const total =
-        administrators.length;
+    // Obtener supervisores
+
+    const supervisors = useMemo(() => {
+
+        return users.filter(
+            user =>
+                String(user.role).toUpperCase() === "SUPERVISOR"
+        );
+
+    }, [users]);
 
 
-    const active =
-        administrators.filter(
-            user => Boolean(user.status)
-        ).length;
+    // Estadísticas
+
+    const total = supervisors.length;
+
+    const active = supervisors.filter(
+        user => String(user.status) === "1"
+    ).length;
+
+    const inactive = total - active;
+
+    const coveredBranches = new Set(
+        supervisors
+            .map(user => user.branchId)
+            .filter(
+                id =>
+                    id !== null &&
+                    id !== undefined &&
+                    id !== ""
+            )
+    ).size;
 
 
-    const inactive =
-        total - active;
+    // Guardar y actualizar después de crear
 
+    async function handleCreateSuccess() {
 
-    const coveredBranches =
-        new Set(
-            administrators
-                .map(
-                    user =>
-                        user.managedBranch
-                )
-                .filter(Boolean)
-        ).size;
+        await loadUsers();
+
+        setShowCreateForm(false);
+    }
 
 
     if (loading) {
 
         return (
 
-            <main className="dashboard-page">
+            <main
+                id="admin-dashboard-loading"
+                className="dashboard-page"
+            >
 
                 <div className="dashboard-container">
 
                     <p className="dashboard-loading">
-                        Cargando administradores...
+                        Cargando supervisores...
                     </p>
 
                 </div>
@@ -127,13 +141,28 @@ function AdminDashboard() {
 
         return (
 
-            <main className="dashboard-page">
+            <main
+                id="admin-dashboard-error"
+                className="dashboard-page"
+            >
 
                 <div className="dashboard-container">
 
-                    <div className="dashboard-error">
+                    <div
+                        className="dashboard-error"
+                        role="alert"
+                    >
                         {error}
                     </div>
+
+                    <button
+                        id="reload-users-button"
+                        name="reload-users-button"
+                        type="button"
+                        onClick={loadUsers}
+                    >
+                        Reintentar
+                    </button>
 
                 </div>
 
@@ -144,33 +173,32 @@ function AdminDashboard() {
 
     return (
 
-        <main className="dashboard-page">
+        <main
+            id="admin-dashboard"
+            className="dashboard-page"
+        >
 
             <div className="dashboard-container">
-
 
                 {/* CABECERA */}
 
                 <section
+                    id="dashboard-header"
                     className="dashboard-header"
                 >
 
                     <div>
 
-                        <span
-                            className="dashboard-eyebrow"
-                        >
+                        <span className="dashboard-eyebrow">
                             PANEL ADMINISTRADOR
                         </span>
-
 
                         <h1>
                             Panel del Admin
                         </h1>
 
-
                         <p>
-                            Gestiona los administradores
+                            Gestiona los supervisores
                             del sistema y la información
                             correspondiente a las sedes.
                         </p>
@@ -179,6 +207,8 @@ function AdminDashboard() {
 
 
                     <button
+                        id="open-data-button"
+                        name="open-data-button"
                         className="open-data-button"
                         type="button"
                         onClick={() => navigate("/datos-abiertos")}
@@ -192,18 +222,23 @@ function AdminDashboard() {
                 {/* TABS */}
 
                 <div
+                    id="dashboard-tabs"
                     className="dashboard-tabs"
                 >
 
                     <button
+                        id="supervisors-tab"
+                        name="supervisors-tab"
                         className="dashboard-tab active"
                         type="button"
                     >
-                        ♙ Administradores de sede
+                        ♙ Supervisores de sede
                     </button>
 
 
                     <button
+                        id="events-tab"
+                        name="events-tab"
                         className="dashboard-tab"
                         type="button"
                     >
@@ -212,6 +247,8 @@ function AdminDashboard() {
 
 
                     <button
+                        id="ica-tab"
+                        name="ica-tab"
                         className="dashboard-tab"
                         type="button"
                     >
@@ -220,6 +257,8 @@ function AdminDashboard() {
 
 
                     <button
+                        id="private-sector-tab"
+                        name="private-sector-tab"
                         className="dashboard-tab"
                         type="button"
                     >
@@ -232,11 +271,12 @@ function AdminDashboard() {
                 {/* ESTADISTICAS */}
 
                 <section
+                    id="supervisor-statistics"
                     className="stats-grid"
                 >
 
                     <StatCard
-                        title="TOTAL ADMINS"
+                        title="TOTAL SUPERVISORES"
                         value={total}
                     />
 
@@ -264,29 +304,57 @@ function AdminDashboard() {
                 </section>
 
 
-                {/* BOTON */}
+                {/* BOTON CREAR */}
 
                 <div
+                    id="supervisor-actions"
                     className="admin-actions"
                 >
 
                     <button
+                        id="new-supervisor-button"
+                        name="new-supervisor-button"
+                        data-testid="new-supervisor-button"
                         className="new-admin-button"
                         type="button"
+                        onClick={() => setShowCreateForm(true)}
                     >
-                        + Nuevo administrador
+                        + Nuevo supervisor
                     </button>
 
                 </div>
 
 
+                {/* FORMULARIO */}
+
+                {showCreateForm && (
+
+                    <section
+                        id="supervisor-create-panel"
+                    >
+
+                        <UserManagementForm
+                            defaultRole="SUPERVISOR"
+                            branches={[]}
+                            onSuccess={handleCreateSuccess}
+                            onCancel={() => setShowCreateForm(false)}
+                        />
+
+                    </section>
+
+                )}
+
+
                 {/* TABLA */}
 
-                <AdminTable
-                    administrators={
-                        administrators
-                    }
-                />
+                <div id="supervisors-table">
+
+                    <AdminTable
+                        supervisors={supervisors}
+                        onStatusChange={loadUsers}
+                    />
+
+                </div>
 
             </div>
 
