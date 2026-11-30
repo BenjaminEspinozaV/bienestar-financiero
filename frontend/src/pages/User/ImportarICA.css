@@ -1,0 +1,1097 @@
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600&display=swap");
+
+.ica-swal-popup {
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 18px;
+  background: rgba(5, 12, 28, 0.98) !important;
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 0 25px rgba(34, 211, 238, 0.12),
+    0 0 60px rgba(34, 211, 238, 0.05);
+}
+
+.ica-swal-title {
+  font-family: "Playfair Display", serif !important;
+  color: #f8fafc !important;
+  font-size: 28px !important;
+}
+
+.ica-swal-button {
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  padding: 10px 24px !important;
+}
+
+.swal2-html-container {
+  color: #94a3b8 !important;
+  font-size: 15px !important;
+}
+
+.swal2-icon.swal2-success {
+  border-color: #22d3ee !important;
+  color: #22d3ee !important;
+}
+
+.swal2-icon.swal2-error {
+  border-color: #ef4444 !important;
+  color: #ef4444 !important;
+}
+
+.ica-upload {
+  max-width: 100%;
+  color: #f8fafc;
+}
+
+.upload-tabs {
+  display: flex;
+  gap: 0;
+  width: fit-content;
+
+  border: 1px solid rgba(82, 122, 181, 0.25);
+  border-radius: 16px;
+  overflow: hidden;
+
+  /* Separación del menú principal */
+  margin-top: 32px;
+  margin-bottom: 40px;
+
+  background: rgba(5, 14, 35, 0.45);
+}
+
+.tab-btn {
+  background: transparent;
+  border: none;
+  color: #9fb3c8;
+
+  padding: 16px 30px;
+  font-size: 18px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.tab-btn.active {
+  background: rgba(34, 211, 238, 0.08);
+  color: #22d3ee;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+}
+
+.tab-btn:hover {
+  color: #22d3ee;
+}
+
+.tab-btn {
+  background: transparent;
+  border: none;
+
+  color: #9fb3c8;
+
+  padding: 18px 30px;
+
+  font-size: 18px;
+
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: rgba(34, 211, 238, 0.08);
+
+  color: #22d3ee;
+
+  border: 1px solid rgba(34, 211, 238, 0.35);
+}
+
+.upload-header h2 {
+  font-family: "Playfair Display", serif;
+  font-size: 30px;
+  font-weight: 700;
+
+  margin: 0 0 8px 0;
+
+  line-height: 1.1;
+
+  text-align: left;
+}
+
+.upload-header p {
+  color: #91a6c0;
+  font-size: 15px;
+
+  line-height: 1.5;
+
+  margin: 0 0 30px 0;
+
+  max-width: 850px;
+
+  text-align: left;
+}
+
+.upload-field {
+  margin-bottom: 24px;
+}
+
+.upload-field label {
+  display: block;
+
+  margin-bottom: 10px;
+
+  color: #8ea7c4;
+
+  font-size: 11px;
+
+  font-weight: 500;
+
+  letter-spacing: 4px;
+  text-align: left;
+}
+
+.upload-field select {
+  display: block;
+  width: 400px;
+  height: 48px;
+
+  background: rgba(5, 14, 35, 0.75);
+  border: 1px solid rgba(82, 122, 181, 0.25);
+  color: #fff;
+
+  border-radius: 10px;
+  padding: 0 16px;
+
+  font-size: 14px;
+
+  margin-left: 0;
+}
+
+.dropzone {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  min-height: 260px;
+
+  border: 2px dashed rgba(82, 122, 181, 0.25);
+
+  border-radius: 20px;
+
+  background: rgba(5, 14, 35, 0.4);
+
+  cursor: pointer;
+
+  transition: 0.2s;
+}
+
+.dropzone:hover {
+  border-color: rgba(34, 211, 238, 0.4);
+}
+
+.dropzone-content {
+  text-align: center;
+}
+
+.dropzone-icon {
+  font-size: 50px;
+
+  margin-bottom: 20px;
+}
+
+.dropzone-content h3 {
+  font-size: 28px;
+
+  margin-bottom: 10px;
+}
+
+.dropzone-content p {
+  color: #8ea7c4;
+}
+
+.selected-file {
+  display: block;
+
+  margin-top: 18px;
+
+  color: #22d3ee;
+
+  font-weight: 600;
+}
+
+.upload-actions {
+  display: flex;
+
+  gap: 16px;
+
+  margin-top: 24px;
+}
+
+.btn-secondary {
+  background: transparent;
+
+  border: 1px solid rgba(82, 122, 181, 0.25);
+
+  color: #cbd5e1;
+
+  border-radius: 12px;
+
+  padding: 14px 22px;
+
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: #1f7a92;
+
+  border: none;
+
+  color: #fff;
+
+  border-radius: 12px;
+
+  padding: 14px 22px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: #22d3ee;
+  color: #020817;
+}
+.historial-section {
+  margin-top: 40px;
+}
+
+.historial-section h2 {
+  font-size: 24px;
+  font-family: "Playfair Display", serif;
+  margin-bottom: 6px;
+  text-align: left;
+}
+
+.historial-count {
+  display: block;
+  color: #8ea7c4;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.historial-empty {
+  border: 1px solid rgba(82, 122, 181, 0.25);
+  background: rgba(5, 14, 35, 0.45);
+
+  border-radius: 14px;
+
+  padding: 28px;
+
+  color: #8ea7c4;
+
+  text-align: center;
+}
+
+/* ==========================================
+   REGISTRO MANUAL ICA
+   ========================================== */
+
+.manual-card {
+  background: #0d1226;
+  border: 1px solid #202943;
+  border-radius: 7px;
+  padding: 16px;
+  margin-top: 12px;
+}
+
+.manual-card h3 {
+  margin: 0 0 16px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+/* DATOS GENERALES */
+
+.manual-general {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 14px;
+}
+
+.manual-general .upload-field {
+  margin: 0;
+}
+
+.manual-general input,
+.manual-general select {
+  width: 100%;
+  height: 26px;
+  box-sizing: border-box;
+
+  background: #050713;
+  border: 1px solid #252d46;
+  border-radius: 4px;
+
+  color: #ffffff;
+
+  padding: 0 9px;
+
+  font-size: 10px;
+  outline: none;
+}
+
+.manual-general input:focus,
+.manual-general select:focus {
+  border-color: #20bfe7;
+}
+
+/* TABLA */
+
+.comunas-table {
+  width: 100%;
+}
+
+.comunas-header {
+  display: grid;
+
+  grid-template-columns:
+    1.35fr
+    1fr
+    1fr
+    1fr
+    1fr
+    1fr
+    1fr
+    45px;
+
+  gap: 10px;
+
+  padding: 0 0 7px 0;
+
+  border-bottom: 1px solid #252d46;
+}
+
+.comunas-header span {
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: #5f8db5;
+  font-weight: 700;
+}
+
+.comuna-row {
+  display: grid;
+
+  grid-template-columns:
+    1.35fr
+    1fr
+    1fr
+    1fr
+    1fr
+    1fr
+    1fr
+    45px;
+
+  gap: 10px;
+
+  align-items: center;
+
+  min-height: 38px;
+
+  border-bottom: 1px solid #1d243a;
+}
+
+.comuna-row input {
+  width: 100%;
+  height: 22px;
+  box-sizing: border-box;
+
+  background: #050713;
+  border: 1px solid #252d46;
+  border-radius: 2px;
+
+  color: #ffffff;
+
+  padding: 0 7px;
+
+  font-size: 9px;
+
+  outline: none;
+}
+
+.comuna-row input:focus {
+  border-color: #20bfe7;
+}
+
+/* ELIMINAR */
+
+.delete-comuna {
+  border: none;
+  background: transparent;
+
+  color: #d8495b;
+
+  cursor: pointer;
+
+  font-size: 11px;
+
+  padding: 4px;
+}
+
+.delete-comuna:hover {
+  color: #ff5c70;
+}
+
+/* AGREGAR COMUNA */
+
+.add-comuna {
+  margin-top: 10px;
+
+  background: transparent;
+  border: none;
+
+  color: #1fbce5;
+
+  font-size: 10px;
+
+  cursor: pointer;
+
+  padding: 2px 0;
+}
+
+.add-comuna:hover {
+  color: #5ddcff;
+}
+
+/* CARGANDO */
+
+.manual-loading {
+  color: #7b91ad;
+  font-size: 10px;
+  padding: 15px 0;
+}
+
+/* VISTA PREVIA */
+
+.preview-card {
+  margin-top: 14px;
+}
+
+.preview-grid {
+  display: grid;
+
+  grid-template-columns:
+    1fr
+    1fr
+    1fr
+    1fr;
+
+  gap: 30px;
+}
+
+.preview-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.preview-grid span {
+  font-size: 7px;
+  letter-spacing: 0.7px;
+  color: #6d88a8;
+}
+
+.preview-grid strong {
+  font-size: 11px;
+  color: #ffffff;
+}
+
+.preview-blue {
+  color: #17c7ef !important;
+}
+
+.preview-green {
+  color: #62db74 !important;
+}
+
+.preview-yellow {
+  color: #ffc928 !important;
+}
+
+.manual-actions {
+  display: flex;
+
+  gap: 8px;
+
+  margin-top: 14px;
+}
+
+/* ============================= */
+/* HISTORIAL DE CARGAS            */
+/* ============================= */
+
+.historial-section {
+  width: 100%;
+  margin-top: 32px;
+}
+
+.historial-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 26px;
+}
+
+.historial-header h2 {
+  margin: 0;
+  color: #f4f7ff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.historial-count {
+  margin-top: 8px;
+  color: #91a0bd;
+  font-family: "Courier New", monospace;
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+/* LISTA */
+
+.historial-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* TARJETA */
+
+.historial-card {
+  width: 100%;
+  min-height: 115px;
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 22px 26px;
+
+  background: #0d1121;
+  border: 1px solid #252c42;
+  border-radius: 16px;
+
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.historial-card:hover {
+  background: #101527;
+  border-color: #303950;
+}
+
+/* INFORMACIÓN */
+
+.historial-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  min-width: 0;
+}
+
+/* COCHABAMBA + FECHA */
+
+.historial-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  margin-bottom: 7px;
+}
+
+.historial-sede {
+  color: #12c8ff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.historial-separator {
+  color: #8794af;
+  font-size: 17px;
+}
+
+.historial-date {
+  color: #a4afc5;
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+}
+
+/* NOMBRE DEL ARCHIVO */
+
+.historial-file {
+  margin: 0 0 6px 0;
+
+  color: #9db0d0;
+
+  font-family: "Courier New", monospace;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+/* USUARIO / INFORMACIÓN */
+
+.historial-user {
+  margin: 0;
+
+  color: #9eacc6;
+
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+/* ACCIONES */
+
+.historial-actions-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+
+  flex-shrink: 0;
+}
+
+/* OK */
+
+.historial-ok {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 43px;
+  height: 31px;
+
+  padding: 0 11px;
+
+  box-sizing: border-box;
+
+  color: #00e6a8;
+
+  border: 1px solid #087e68;
+  border-radius: 18px;
+
+  background: rgba(0, 230, 168, 0.03);
+
+  font-family: "Courier New", monospace;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* VER DETALLES */
+
+.historial-link {
+  padding: 0;
+
+  border: none;
+  background: transparent;
+
+  color: #00c9ff;
+
+  font-size: 15px;
+  font-weight: 500;
+
+  cursor: pointer;
+
+  transition: color 0.2s ease;
+}
+
+.historial-link:hover {
+  color: #5bdcff;
+}
+
+/* SIN HISTORIAL */
+
+.historial-empty {
+  width: 100%;
+  box-sizing: border-box;
+
+  padding: 35px 20px;
+
+  color: #8996b1;
+
+  background: #0d1121;
+  border: 1px solid #252c42;
+  border-radius: 16px;
+
+  text-align: center;
+  font-size: 15px;
+}
+
+@media (max-width: 700px) {
+  .historial-card {
+    align-items: flex-start;
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .historial-actions-card {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+
+  .historial-sede,
+  .historial-date,
+  .historial-file {
+    font-size: 14px;
+  }
+}
+
+/* DETALLES DEL HISTORIAL ICA */
+
+.ica-history-details {
+  grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 14px;
+  padding: 14px;
+  background: rgba(5, 14, 35, 0.65);
+  border: 1px solid #202943;
+  border-radius: 7px;
+}
+
+.ica-history-details h3 {
+  margin: 0 0 12px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ica-history-details dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+  margin: 0;
+}
+
+.ica-history-details dl > div {
+  padding: 9px 0;
+  border-bottom: 1px solid #1d243a;
+  min-width: 0;
+}
+
+.ica-history-details dt {
+  margin-bottom: 5px;
+  color: #5f8db5;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ica-history-details dd {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .ica-history-details dl {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================
+   RESTAURAR COMUNAS - ESTILO DE TABLA
+   ========================================== */
+
+.restaurar-comunas {
+  width: 100%;
+  margin-top: 18px;
+  border-top: 1px solid #252d46;
+  padding-top: 12px;
+  box-sizing: border-box;
+}
+
+.restaurar-comunas h4 {
+  margin: 0 0 5px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.restaurar-descripcion {
+  margin: 0 0 10px;
+  color: #5f8db5;
+  font-size: 9px;
+}
+
+/* Botón para consultar comunas inactivas */
+
+.btn-restaurar-abrir {
+  background: transparent;
+  border: 1px solid #252d46;
+  border-radius: 3px;
+  color: #1fbce5;
+  padding: 6px 9px;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.btn-restaurar-abrir:hover {
+  border-color: #20bfe7;
+  background: rgba(32, 191, 231, 0.06);
+}
+
+/* Lista con apariencia de tabla */
+
+.restaurar-lista {
+  width: 100%;
+  margin-top: 10px;
+  border-top: 1px solid #252d46;
+}
+
+.restaurar-header,
+.restaurar-item {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 45px;
+  gap: 10px;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.restaurar-header {
+  padding: 7px 0;
+  border-bottom: 1px solid #252d46;
+}
+
+.restaurar-header span {
+  color: #5f8db5;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.restaurar-item {
+  min-height: 34px;
+  padding: 5px 0;
+  border-bottom: 1px solid #1d243a;
+}
+
+.restaurar-nombre {
+  color: #e2e8f0;
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+
+.restaurar-estado {
+  color: #d8495b;
+  font-size: 9px;
+}
+
+.btn-restaurar {
+  background: transparent;
+  border: 1px solid #1f7a92;
+  border-radius: 3px;
+  color: #20bfe7;
+  padding: 5px 4px;
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.btn-restaurar:hover {
+  background: #1f7a92;
+  color: #ffffff;
+}
+
+.restaurar-vacio,
+.restaurar-cargando {
+  padding: 10px 0;
+  color: #5f8db5;
+  font-size: 9px;
+  border-bottom: 1px solid #1d243a;
+}
+
+@media (max-width: 650px) {
+  .restaurar-header,
+  .restaurar-item {
+    grid-template-columns: minmax(0, 1fr) 75px 55px;
+    gap: 5px;
+  }
+}
+
+/* ==========================================
+   HISTORIAL ICA - ESTRUCTURA TIPO REFERENCIA
+   ========================================== */
+
+.historial-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 14px;
+  padding: 20px;
+  background: rgba(5, 14, 35, 0.45);
+  border: 1px solid rgba(82, 122, 181, 0.25);
+  border-radius: 15px;
+  box-sizing: border-box;
+}
+
+.historial-info {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.historial-actions-card {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+/* Los detalles ocupan toda la fila inferior */
+
+.ica-history-details {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  box-sizing: border-box;
+  background: rgba(5, 14, 35, 0.65);
+  border: 1px solid #202943;
+  border-radius: 8px;
+}
+
+/* Título de los detalles */
+
+.ica-history-details h3 {
+  margin: 0 0 12px;
+  color: #22d3ee;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Información distribuida como en la primera foto */
+
+.ica-history-details dl {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0 20px;
+  margin: 0;
+}
+
+.ica-history-details dl > div {
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid #1d243a;
+}
+
+.ica-history-details dt {
+  margin-bottom: 5px;
+  color: #8ea7c4;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ica-history-details dd {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Diseño adaptable */
+
+@media (max-width: 900px) {
+  .ica-history-details dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .historial-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .historial-info {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .historial-actions-card {
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .ica-history-details {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .ica-history-details dl {
+    grid-template-columns: 1fr;
+  }
+}
+.upload-actions .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+/* Contenedor de la tabla */
+.comunas-table {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 10px;
+}
+
+/* Encabezados y filas */
+.comunas-header,
+.comuna-row {
+    display: grid;
+    grid-template-columns:
+        minmax(150px, 1.3fr)
+        repeat(7, minmax(105px, 1fr))
+        40px;
+    gap: 10px;
+    align-items: center;
+    min-width: 1100px;
+}
+
+/* Encabezados */
+.comunas-header {
+    padding: 12px 0;
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+}
+
+/* Filas */
+.comuna-row {
+    padding: 10px 0;
+}
+
+/* Inputs */
+.comuna-row input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/* Botón eliminar */
+.comuna-row .delete-comuna {
+    width: 100%;
+}

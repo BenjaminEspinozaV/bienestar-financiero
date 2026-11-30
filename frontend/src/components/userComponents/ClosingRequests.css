@@ -1,0 +1,429 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+.ica-quarter-admin {
+    display: grid;
+    gap: 22px;
+    width: 100%;
+    max-width: 1100px;
+    box-sizing: border-box;
+    margin: 32px auto;
+    color: #f8fafc;
+    font-family: "Inter", sans-serif;
+}
+
+/* ENCABEZADO */
+
+.ica-quarter-admin-heading {
+    max-width: 760px;
+}
+
+.ica-quarter-admin-heading h1 {
+    margin: 8px 0;
+    color: #f8fafc;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: clamp(28px, 3vw, 38px);
+    font-weight: 700;
+}
+
+.ica-quarter-admin-heading p,
+.ica-quarter-empty {
+    margin: 0;
+    color: #91a6c0;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+/* SELECTOR DEL TRIMESTRE */
+
+.ica-quarter-admin-picker {
+    display: grid;
+    width: min(100%, 320px);
+    gap: 8px;
+    color: #8ea7c4;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+.ica-quarter-admin-picker input {
+    width: 100%;
+    min-height: 46px;
+    box-sizing: border-box;
+    padding: 0 13px;
+    border: 1px solid rgba(82, 122, 181, 0.3);
+    border-radius: 9px;
+    outline: none;
+    background: #080b18;
+    color: #f8fafc;
+    font-family: "Inter", sans-serif;
+    font-size: 14px;
+}
+
+.ica-quarter-admin-picker input:focus {
+    border-color: rgba(34, 211, 238, 0.65);
+}
+
+/* ACTUALIZAR */
+
+.ica-quarter-admin-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ica-quarter-refresh {
+    min-height: 42px;
+    padding: 0 16px;
+    border: 1px solid rgba(82, 122, 181, 0.3);
+    border-radius: 9px;
+    background: rgba(8, 11, 24, 0.8);
+    color: #cbd5e1;
+    font-family: "Inter", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.ica-quarter-refresh:hover:not(:disabled) {
+    border-color: rgba(34, 211, 238, 0.5);
+    color: #22d3ee;
+}
+
+.ica-quarter-refresh:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+/* MENSAJES */
+
+.ica-quarter-message {
+    padding: 13px 15px;
+    border: 1px solid;
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.ica-quarter-message.error {
+    border-color: rgba(255, 71, 87, 0.35);
+    background: rgba(255, 71, 87, 0.05);
+    color: #ff9a9f;
+}
+
+.ica-quarter-message.success {
+    border-color: rgba(52, 211, 153, 0.35);
+    background: rgba(52, 211, 153, 0.05);
+    color: #6ee7b7;
+}
+
+/* TARJETA PRINCIPAL */
+
+.ica-quarter-state-card,
+.ica-quarter-information {
+    padding: 22px;
+    border: 1px solid rgba(82, 122, 181, 0.25);
+    border-radius: 14px;
+    background: rgba(5, 14, 35, 0.52);
+}
+
+.ica-quarter-state-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.ica-quarter-state-heading h2 {
+    margin: 7px 0 0;
+    color: #f8fafc;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: 25px;
+}
+
+/* ESTADO ABIERTO / CERRADO */
+
+.ica-quarter-status {
+    padding: 7px 12px;
+    border: 1px solid;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ica-quarter-status.open {
+    border-color: rgba(52, 211, 153, 0.32);
+    background: rgba(52, 211, 153, 0.08);
+    color: #6ee7b7;
+}
+
+.ica-quarter-status.closed {
+    border-color: rgba(251, 113, 133, 0.32);
+    background: rgba(251, 113, 133, 0.08);
+    color: #fda4af;
+}
+
+/* MÉTRICAS */
+
+.ica-quarter-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.ica-quarter-metrics article {
+    display: grid;
+    min-height: 105px;
+    align-content: space-between;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 10px;
+    background: rgba(8, 11, 24, 0.8);
+}
+
+.ica-quarter-metrics article span {
+    color: #8192ad;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    line-height: 1.5;
+}
+
+.ica-quarter-metrics article strong {
+    color: #22d3ee;
+    font-size: 30px;
+    font-weight: 500;
+}
+
+/* BARRA DE PROGRESO */
+
+.ica-quarter-progress {
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    margin: 20px 0;
+    border-radius: 10px;
+    background: rgba(82, 122, 181, 0.15);
+}
+
+.ica-quarter-progress > div {
+    height: 100%;
+    border-radius: 10px;
+    background: #22d3ee;
+    transition: width 0.3s ease;
+}
+
+/* DATOS DEL CIERRE */
+
+.ica-quarter-closure-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px;
+    margin: 18px 0 0;
+    padding-top: 18px;
+    border-top: 1px solid rgba(82, 122, 181, 0.2);
+}
+
+.ica-quarter-closure-details dt {
+    color: #8192ad;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+}
+
+.ica-quarter-closure-details dd {
+    margin: 5px 0 0;
+    color: #d7e2f0;
+    font-size: 13px;
+}
+
+/* BOTONES DE CIERRE Y REAPERTURA */
+
+.ica-quarter-action {
+    min-height: 44px;
+    margin-top: 20px;
+    padding: 0 17px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-family: "Inter", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.ica-quarter-action.close {
+    background: #a53d4c;
+    color: #fff;
+}
+
+.ica-quarter-action.close:hover:not(:disabled) {
+    background: #c84d5d;
+}
+
+.ica-quarter-action.reopen {
+    border-color: rgba(34, 211, 238, 0.35);
+    background: rgba(34, 211, 238, 0.08);
+    color: #22d3ee;
+}
+
+.ica-quarter-action.reopen:hover:not(:disabled) {
+    background: rgba(34, 211, 238, 0.16);
+}
+
+.ica-quarter-action:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+/* INFORMACIÓN */
+
+.ica-quarter-information h2 {
+    margin: 0 0 14px;
+    color: #f8fafc;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: 21px;
+}
+
+.ica-quarter-information ul {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.ica-quarter-information li {
+    margin: 9px 0;
+    color: #91a6c0;
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.ica-quarter-empty {
+    margin-top: 16px;
+    padding: 15px;
+    border: 1px solid rgba(82, 122, 181, 0.2);
+    border-radius: 9px;
+    background: rgba(8, 11, 24, 0.62);
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 700px) {
+    .ica-quarter-admin {
+        margin: 20px auto;
+    }
+
+    .ica-quarter-state-card,
+    .ica-quarter-information {
+        padding: 16px;
+    }
+
+    .ica-quarter-state-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .ica-quarter-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .ica-quarter-metrics article {
+        min-height: 85px;
+    }
+
+    .ica-quarter-closure-details {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .ica-quarter-action {
+        width: 100%;
+    }
+}
+
+/* HISTORIAL DE CIERRES Y REAPERTURAS */
+
+.ica-quarter-audit {
+    padding: 22px;
+    border: 1px solid rgba(82, 122, 181, 0.25);
+    border-radius: 14px;
+    background: rgba(5, 14, 35, 0.52);
+}
+
+.ica-quarter-audit-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.ica-quarter-audit-heading h2 {
+    margin: 0;
+    color: #f8fafc;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: 21px;
+}
+
+.ica-quarter-audit-heading > span {
+    color: #22d3ee;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.ica-quarter-audit-list {
+    display: grid;
+    gap: 10px;
+}
+
+.ica-quarter-audit-entry {
+    padding: 15px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 9px;
+    background: rgba(8, 11, 24, 0.62);
+}
+
+.ica-quarter-audit-entry > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.ica-quarter-audit-entry strong {
+    color: #e8f4fb;
+    font-size: 13px;
+}
+
+.ica-quarter-audit-entry span,
+.ica-quarter-audit-entry p {
+    color: #91a6c0;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.ica-quarter-audit-entry p {
+    margin: 8px 0 0;
+}
+
+.ica-quarter-audit-entry small {
+    display: block;
+    margin-top: 6px;
+    color: #22d3ee;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+    .ica-quarter-audit {
+        padding: 16px;
+    }
+
+    .ica-quarter-audit-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
